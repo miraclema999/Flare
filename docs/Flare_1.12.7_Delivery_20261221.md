@@ -2,7 +2,7 @@
 
 > 版本：**1.12.7**　　核心 ABI：**4**　　规则版本：**`1.11.0-r3`**　　组件数：**27 C# + 3 材质 Value List `.ghuser`**　　模板：**8（含 TemplateOPPO）**
 >
-> 交付范围：1.12.6 已推送公共 Yak 后发现 manifest `description` 为历史发行说明逐版追加（21,610 字符）且已发布版本不可编辑，故按 Yak 官方规则发布 **1.12.7**：精简 description、同步产品版本/程序报告/FFI 版本串/文档/模板引用，并重打三个 Yak 包。**功能与 1.12.6 完全相同，不改变 ABI 4、规则 `1.11.0-r3`、组件/引脚、数值结果或保存格式。** 本轮未向公共 Yak 推送 1.12.7（待用户确认）；未修改系统级环境变量。`Foton-MIT.txt` 保留。
+> 交付范围：1.12.6 已推送公共 Yak 后发现 manifest `description` 为历史发行说明逐版追加（21,610 字符）且已发布版本不可编辑，故按 Yak 官方规则发布 **1.12.7**：精简 description、同步产品版本/程序报告/FFI 版本串/文档/模板引用，并重打三个 Yak 包。**功能与 1.12.6 完全相同，不改变 ABI 4、规则 `1.11.0-r3`、组件/引脚、数值结果或保存格式。** 1.12.7 已推送公共 Yak（三个 distribution 均成功）并发布 GitHub Release v1.12.7；1.12.6 保留未 yank；未修改系统级环境变量。`Foton-MIT.txt` 保留。
 
 ---
 
@@ -108,8 +108,8 @@
 | `templates/TemplateOPPO.gh` | `9c3b05ae6e3d08829404b15c9e86636da5c1af288a7bd7e47fe02ab4cd164a15` |
 | `templates/Template_SolverAll.gh` | `fb94669d0fc539973b2de03a8ef7cb9043755d178deca7cf7acb942655c72044` |
 
-## 5. 待办（需用户确认）
+## 5. 发布状态（2026-12-21 完成）
 
-1. 向公共 Yak 推送三个 1.12.7 包：`flare-1.12.7-rh8_20-win.yak`、`flare-1.12.7-rh8_38-win.yak`、`flare-1.12.7-rh9_1-win.yak`；推送后核验 `/versions/Flare` 最新为 1.12.7 且 description 为精简版。
-2. 可选：1.12.7 上线核验后执行 `yak yank Flare 1.12.6` 隐藏旧版本（yank 不可重推）。
-3. GitHub `miraclema999/Flare` 仓库已同步至 1.12.7 并推送 `main`（commit `489da8b`，代码/文档/模板/README/manifest）；`v1.12.7` Release（附三个新 Yak）待用户确认发布；旧 `v1.12.6` Release 是否删除/隐藏由用户确认。
+1. 公共 Yak：`Flare 1.12.7` 已推送成功（`rh9_1`、`rh8_38`、`rh8_20` 三个 distribution）；`GET https://yak.rhino3d.com/packages/Flare` 返回最新 `1.12.7`，`/versions/Flare` 含 `1.12.7`（description 787 字符）与 `1.12.6`；从 `files.mcneel.com` 下载的三个 1.12.7 包 SHA-256 与本地 `dist/` 逐字节一致。
+2. `yak yank Flare 1.12.6` **未执行**：保留 1.12.6 不影响 `Flare` 包名/所有权；1.12.7 为最新版与默认展示。若以后需要隐藏旧版可执行 `yak yank Flare 1.12.6`（可被 `yak unyank` 反向恢复；yank 的版本不能重推，已安装用户不受影响）。
+3. GitHub `miraclema999/Flare`：`main` 已更新到 1.12.7（`489da8b`、`cba66e6` 及后续文档提交）；GitHub Release **v1.12.7** 已创建并设为 latest，附三个 1.12.7 Yak（GitHub 返回的 asset sha256 digest 与本地一致）；旧 **v1.12.6** Release 按用户要求保留可见。
