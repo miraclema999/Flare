@@ -214,7 +214,7 @@ namespace FlareSolver
                 else windows++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare Annual Basis 1.12.6 (standard-independent)");
+            report.AppendLine("Flare Annual Basis 1.12.7 (standard-independent)");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; storage: {1}; detectors: {2}; targets: {3} " +
                 "({4} window, {5} driver).",
@@ -277,7 +277,7 @@ namespace FlareSolver
                 if (status[index] != BatteryStatus.NotApplicable) windows++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S1 Window 1.12.6 (CN National)");
+            report.AppendLine("Flare S1 Window 1.12.7 (CN National)");
             report.AppendLine("Rule: GB 55016-2021 / GB/T 18091-2015 window: " +
                 "reflected elevation 0-45 deg, no luminance gate; a continuous " +
                 "qualified run strictly longer than 30 min fails (30.0 min equals " +
@@ -342,7 +342,7 @@ namespace FlareSolver
                 if (status[index] != BatteryStatus.NotApplicable) drivers++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S1/S2 Road 1.12.6 (driver prohibition)");
+            report.AppendLine("Flare S1/S2 Road 1.12.7 (driver prohibition)");
             report.AppendLine("Rule: S1 and S2 share the same driver prohibition: " +
                 "severity >= slight, |horizontal| <= 30 deg, vertical 0-20 deg " +
                 "upward (negative depression rejected), finite first-hit distance " +
@@ -420,7 +420,7 @@ namespace FlareSolver
                 if (luminanceFail[index]) luminanceFails++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S2 Window 1.12.6 (CN Shanghai 2024)");
+            report.AppendLine("Flare S2 Window 1.12.7 (CN Shanghai 2024)");
             report.AppendLine("Rule: failure = duration OR luminance. Duration: " +
                 "continuous >30 min strictly (30.0 min equals pass) on reflected " +
                 "elevation 0-45 deg. Luminance: signed detector -> first-hit " +
@@ -587,7 +587,7 @@ namespace FlareSolver
                 }
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S2 Evidence 1.12.6 (CN Shanghai 2024)");
+            report.AppendLine("Flare S2 Evidence 1.12.7 (CN Shanghai 2024)");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Rule version: {0}; run: {1}; target rows: {2}.",
                 ruleVersion, result.RunId, count).AppendLine();
@@ -661,7 +661,7 @@ namespace FlareSolver
                 if (status[index] != BatteryStatus.NotApplicable) windows++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S3 Window 1.12.6 (German LAI fixed receptor)");
+            report.AppendLine("Flare S3 Window 1.12.7 (German LAI fixed receptor)");
             report.AppendLine("Rule: DE BImSchG / LAI fixed-receptor window " +
                 "events exclude the 10 deg direct-sun mask (ratio of directions) " +
                 "and do not apply the CN 0-45 deg elevation cap. Fail when " +
@@ -758,7 +758,7 @@ namespace FlareSolver
                 if (status[index] != BatteryStatus.NotApplicable) drivers++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare S3 Road 1.12.6 (German FBA 2025 screening)");
+            report.AppendLine("Flare S3 Road 1.12.7 (German FBA 2025 screening)");
             report.AppendLine("Rule: per driver detector, fail when max L_spec > " +
                 "30,000 cd/m2 for events with |horizontal| <= 30 deg " +
                 "(L_spec = B * pi / Omega_sun * fill; equality passes). Native " +
@@ -923,7 +923,7 @@ namespace FlareSolver
             var report = new StringBuilder();
             report.AppendLine("Flare S4 " +
                 (domainName == "driver" ? "Road" : "Window") +
-                " 1.12.6 / " + (model == 1
+                " 1.12.7 / " + (model == 1
                     ? "Holladay (1927) / Hassall (1991)"
                     : "CIE 146:2002"));
             report.AppendFormat(CultureInfo.InvariantCulture, "Surface: {0}",

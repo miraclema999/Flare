@@ -1,8 +1,8 @@
-# Flare 1.12.6 Experiment Invocation Manual (Agent Edition)
+# Flare 1.12.7 Experiment Invocation Manual (Agent Edition)
 
 > Audience: agents or script authors running batch experiments / automated simulations.
-> Goal: **pair inputs once, solve once, and read reproducible Flare 1.12.6 results.**
-> Companion documents: `Flare_User_Guide_CN.md` / `Flare_User_Guide_EN.md`, `Flare_GroupMinutes_API_CN.md`, `Flare_1.12.6_Delivery_20261221.md`. After Yak installation, the package's `misc/manuals/` contains both language versions: `User_Guide_CN.md`, `User_Guide_EN.md`, `Agent_Manual_CN.md`, `Agent_Manual_EN.md`.
+> Goal: **pair inputs once, solve once, and read reproducible Flare 1.12.7 results.**
+> Companion documents: `Flare_User_Guide_CN.md` / `Flare_User_Guide_EN.md`, `Flare_GroupMinutes_API_CN.md`, `Flare_1.12.7_Delivery_20261221.md`. After Yak installation, the package's `misc/manuals/` contains both language versions: `User_Guide_CN.md`, `User_Guide_EN.md`, `Agent_Manual_CN.md`, `Agent_Manual_EN.md`.
 
 ---
 
@@ -84,7 +84,7 @@ Other common process environment variables (also required before Rhino launch): 
 
 ## 1. Current Version, Installation and Preflight
 
-Current version **1.12.6**: core ABI **4**, rule version **`1.11.0-r3`**, 27 C# components (the 1.12.4 supplement added Flare Minute Standard, Minute Plot standard mode and a trailing target_segments_ input on four S batteries; 1.12.5 enables GPU mixed culling by default, with Settings `mixed_cull_` defaulting to True and also applying when no Settings battery is connected; 1.12.6 fixes a disk_integration_ huge-ellipse footprint grid-span overflow that stalled solves). The Results ribbon is split into three sections:
+Current version **1.12.7**: core ABI **4**, rule version **`1.11.0-r3`**, 27 C# components (the 1.12.4 supplement added Flare Minute Standard, Minute Plot standard mode and a trailing target_segments_ input on four S batteries; 1.12.5 enables GPU mixed culling by default, with Settings `mixed_cull_` defaulting to True and also applying when no Settings battery is connected; 1.12.6 fixes a disk_integration_ huge-ellipse footprint grid-span overflow that stalled solves; 1.12.7 is a Yak packaging metadata and version-sync update with no functional change). The Results ribbon is split into three sections:
 
 - **Compliance**: `Flare Annual Basis`, `Flare S1 Window`, `Flare S1/S2 Road`, `Flare S2 Window`, `Flare S2 Evidence`, `Flare S3 Window`, `Flare S3 Road`, `Flare S4 Window`, `Flare S4 Road`;
 - **Time / detector queries**: `Flare HOY Glare`, `Flare Minute Series`, `Flare Minute Standard`, `Flare Nearest Detector`;
@@ -93,9 +93,9 @@ Current version **1.12.6**: core ABI **4**, rule version **`1.11.0-r3`**, 27 C# 
 ### 1.1 Installation locations
 
 ```text
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\FlareSolver.gha
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\flare_ffi.dll
-%APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.6\...
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\FlareSolver.gha
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\flare_ffi.dll
+%APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.7\...
 ```
 
 Rhino 8 and Rhino 9 install their own packages. Manuals are installed under `misc\manuals\` in the same package folder (Chinese and English user guides and Agent manuals).
@@ -109,7 +109,7 @@ Rhino 8 and Rhino 9 install their own packages. Manuals are installed under `mis
 | S battery shapes | S1 Window 3/13, S1/S2 Road 3/12, S2 Window 3/16, S2 Evidence 1/22, S3 Window 3/13, S3 Road 1/9, S4 Window 8/14, S4 Road 8/14 |
 | Total C# components | **27** |
 | Solver inputs / outputs | **16 / 4** |
-| Solver `report` first line | contains `Flare Reverse Glare Solver 1.12.6 / flare-ffi 1.12.6` |
+| Solver `report` first line | contains `Flare Reverse Glare Solver 1.12.7 / flare-ffi 1.12.7` |
 | `AnnualResult` / assessment rule version | `1.11.0-r3` |
 | Native version string | includes `annual-assessment, adaptive-sampling, catalog-coverage` |
 | Result store | at most 8 runs in the process; call `FlareResultStore.Release(runId)` when done |
@@ -433,7 +433,7 @@ The CLI automatically finds `<sparse>.coverage.csv` and `<sparse>.run.json`; SHA
 
 ```json
 {
-  "flare_version": "1.12.6",
+  "flare_version": "1.12.7",
   "rule_version": "1.11.0-r3",
   "dll_sha256": "...",
   "run_id": "FLR-...",
@@ -544,7 +544,7 @@ FlareResultStore.Release(runId);
 ## 15. Pre-Experiment Checklist
 
 - [ ] Required `FLARE_*` environment variables were set and recorded before Rhino launch (see §0).
-- [ ] Solver `report` contains `Flare Reverse Glare Solver 1.12.6` and `flare-ffi 1.12.6`.
+- [ ] Solver `report` contains `Flare Reverse Glare Solver 1.12.7` and `flare-ffi 1.12.7`.
 - [ ] All 13 Settings, target IDs/types, materials and receiver normals were explicitly recorded.
 - [ ] `Storage mode` (Full/Summary) and `Cull path` were recorded rather than assumed from inputs.
 - [ ] S battery / public API matches the standard (1/2/3); `include_segments_` set as needed.

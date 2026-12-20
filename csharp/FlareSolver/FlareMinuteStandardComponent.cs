@@ -345,7 +345,7 @@ namespace FlareSolver
             double adaptationOverride, double seconds)
         {
             var report = new StringBuilder();
-            report.AppendLine("Flare Minute Standard 1.12.6 (read-time window compliance)");
+            report.AppendLine("Flare Minute Standard 1.12.7 (read-time window compliance)");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; detector: {1}; standard: {2}; rows: {3}.",
                 data.RunId, data.Detector, data.StandardName, data.Count)

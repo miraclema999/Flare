@@ -229,7 +229,7 @@ namespace FlareSolver
         internal void Build()
         {
             var report = new StringBuilder();
-            report.AppendLine("Flare Minute Series 1.12.6 / battery A");
+            report.AppendLine("Flare Minute Series 1.12.7 / battery A");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; detector {1}; catalog samples {2}; rows {3} ({4})",
                 RunId, Detector, CatalogSamples, Rows.Length,

@@ -408,7 +408,7 @@ namespace FlareSolver
             double milliseconds)
         {
             var text = new StringBuilder();
-            text.AppendLine("Flare Surface Sampler 1.12.6");
+            text.AppendLine("Flare Surface Sampler 1.12.7");
             text.AppendFormat(CultureInfo.InvariantCulture,
                 "Geometry: {0} Brep(s), {1} face(s); grid {2:G6} model units.",
                 brepCount, faceCount, gridSize).AppendLine();

@@ -793,7 +793,7 @@ namespace FlareSolver
         internal void Build()
         {
             var report = new StringBuilder();
-            report.AppendLine("Flare Face Luminance Map 1.12.6");
+            report.AppendLine("Flare Face Luminance Map 1.12.7");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; detector {1}; instant {2} (index {3}, HOY {4:F6}).",
                 RunId, Detector, Time, TimeIndex, Hoy).AppendLine();

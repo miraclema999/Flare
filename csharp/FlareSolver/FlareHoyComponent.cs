@@ -422,7 +422,7 @@ namespace FlareSolver
                 }
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare HOY Glare 1.12.6");
+            report.AppendLine("Flare HOY Glare 1.12.7");
             if (Result.RoughFaceCount > 0)
             {
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,

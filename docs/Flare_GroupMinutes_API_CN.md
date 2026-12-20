@@ -1,7 +1,7 @@
-# Flare 1.12.6 Group-Minute 导出 API
+# Flare 1.12.7 Group-Minute 导出 API
 
 日期：2026-12-19  
-状态：源码实现（`flare_ffi.dll` ABI 4 追加导出，`FlareSolver.gha` 1.12.6）  
+状态：源码实现（`flare_ffi.dll` ABI 4 追加导出，`FlareSolver.gha` 1.12.7）  
 对应规格：Group-Minute API 规格（内部文档，不随仓库发布）
 
 ---

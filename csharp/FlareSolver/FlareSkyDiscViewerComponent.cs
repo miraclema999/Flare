@@ -262,7 +262,7 @@ namespace FlareSolver
         private string Report(SkyDiscResult result, int projection)
         {
             var text = new System.Text.StringBuilder();
-            text.AppendLine("Flare Sky Disc Viewer 1.12.6");
+            text.AppendLine("Flare Sky Disc Viewer 1.12.7");
             text.AppendFormat(CultureInfo.InvariantCulture,
                 "visset: result #{0}, {1} fragments, {2} in-band, {3} risk faces",
                 result.Revision, result.FragmentCount, result.InBandFragments,

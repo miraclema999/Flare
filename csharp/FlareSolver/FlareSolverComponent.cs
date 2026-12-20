@@ -1223,7 +1223,7 @@ namespace FlareSolver
                 ? (StatStatusCounts | StatSequenceRejected | StatMaxAngleError)
                 : result.StatsAvailability;
             text.AppendLine(string.Format(CultureInfo.InvariantCulture,
-                "Flare Reverse Glare Solver 1.12.6 / {0}", FlareNative.Version()));
+                "Flare Reverse Glare Solver 1.12.7 / {0}", FlareNative.Version()));
             text.AppendLine(string.Format(CultureInfo.InvariantCulture,
                 "Native library: {0}{1}",
                 string.IsNullOrEmpty(FlareNativeLoader.Resolved)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -410,7 +410,7 @@ namespace FlareSolver
                     "evidence {0} complete / {1} incomplete / {2} N/A | {3:F2} s",
                     complete, incomplete, na, Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare S2 Evidence 1.12.6 (CN Shanghai 2024)");
+                report.AppendLine("Flare S2 Evidence 1.12.7 (CN Shanghai 2024)");
                 report.AppendFormat(CultureInfo.InvariantCulture,
                     "Rule version: {0}; run: {1}; target rows: {2}.",
                     RuleVersion, RunId, TargetIds.Length).AppendLine();

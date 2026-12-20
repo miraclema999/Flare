@@ -531,22 +531,22 @@ namespace FlareSolver
             {
                 throw new FlareAbiException(string.Format(
                     "Cannot load flare_ffi.dll ({0}). Close Rhino and reinstall " +
-                    "Flare 1.12.6.", error.Message));
+                    "Flare 1.12.7.", error.Message));
             }
             if (abi != NativeAbiVersion)
             {
                 throw new FlareAbiException(string.Format(
-                    "flare_ffi.dll ABI mismatch: expected {0} (1.12.6), got {1}. " +
-                    "Close Rhino and reinstall Flare 1.12.6.",
+                    "flare_ffi.dll ABI mismatch: expected {0} (1.12.7), got {1}. " +
+                    "Close Rhino and reinstall Flare 1.12.7.",
                     NativeAbiVersion, abi));
             }
             var version = Version();
-            if (version.IndexOf("1.12.6", StringComparison.Ordinal) < 0)
+            if (version.IndexOf("1.12.7", StringComparison.Ordinal) < 0)
             {
                 throw new FlareAbiException(string.Format(
-                    "flare_ffi.dll is '{0}', but this Flare 1.12.6 build needs the " +
-                    "1.12.6 native library (annual assessment and adaptive sampling). "
-                    + "Close Rhino and reinstall Flare 1.12.6.", version));
+                    "flare_ffi.dll is '{0}', but this Flare 1.12.7 build needs the " +
+                    "1.12.7 native library (annual assessment and adaptive sampling). "
+                    + "Close Rhino and reinstall Flare 1.12.7.", version));
             }
             _abiChecked = true;
         }
@@ -574,20 +574,20 @@ namespace FlareSolver
                 {
                     throw new FlareAbiException(string.Format(
                         "flare_group_minutes_abi returned {0}, expected 1. " +
-                        "Close Rhino and reinstall Flare 1.12.6.", abi));
+                        "Close Rhino and reinstall Flare 1.12.7.", abi));
                 }
             }
             catch (EntryPointNotFoundException)
             {
                 throw new FlareAbiException(
-                    "flare_ffi.dll predates the group-minute export required by Flare 1.12.6. " +
-                    "Close Rhino and reinstall Flare 1.12.6.");
+                    "flare_ffi.dll predates the group-minute export required by Flare 1.12.7. " +
+                    "Close Rhino and reinstall Flare 1.12.7.");
             }
             catch (DllNotFoundException error)
             {
                 throw new FlareAbiException(string.Format(
                     "Cannot load flare_ffi.dll ({0}). Close Rhino and reinstall " +
-                    "Flare 1.12.6.", error.Message));
+                    "Flare 1.12.7.", error.Message));
             }
         }
 

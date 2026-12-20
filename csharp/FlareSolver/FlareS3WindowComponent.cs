@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
@@ -278,7 +278,7 @@ namespace FlareSolver
                     BatteryStatus.Count(Status, BatteryStatus.NotApplicable),
                     BatteryStatus.Count(Status, BatteryStatus.Unknown), Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare S3 Window 1.12.6 (German LAI fixed receptor)");
+                report.AppendLine("Flare S3 Window 1.12.7 (German LAI fixed receptor)");
                 report.AppendLine("Rule: DE BImSchG / LAI fixed-receptor window " +
                     "events exclude the 10 deg direct-sun mask (ratio of directions) " +
                     "and do not apply the CN 0-45 deg elevation cap. Fail when " +

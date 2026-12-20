@@ -346,7 +346,7 @@ namespace FlareSolver
             int negativeCount, Mesh result, double milliseconds)
         {
             var text = new StringBuilder();
-            text.AppendLine("Flare Heatmap 1.12.6");
+            text.AppendLine("Flare Heatmap 1.12.7");
             text.AppendFormat(CultureInfo.InvariantCulture,
                 "Values: {0}; mapping: {1}; colormap: {2}; normalization: {3}.",
                 valueCount, MappingName(mapping), FlareScalarColormap.Name(colormap),

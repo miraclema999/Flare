@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -269,7 +269,7 @@ namespace FlareSolver
                     BatteryStatus.Count(Status, BatteryStatus.NotApplicable),
                     BatteryStatus.Count(Status, BatteryStatus.Unknown), Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare S1 Window 1.12.6 (CN National)");
+                report.AppendLine("Flare S1 Window 1.12.7 (CN National)");
                 report.AppendLine("Rule: GB 55016-2021 / GB/T 18091-2015 window: " +
                     "reflected elevation 0-45 deg, no luminance gate; a continuous " +
                     "qualified run strictly longer than 30 min fails (30.0 min equals " +

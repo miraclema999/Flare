@@ -4882,7 +4882,7 @@ pub extern "C" fn flare_version_string(
         if out_bytes.is_null() || out_written.is_null() {
             return Err("out_bytes or out_written is null".into());
         }
-        let text = b"flare-ffi 1.12.6 (ABI 4, annual-assessment, adaptive-sampling, catalog-coverage, fine-facet, summary-fine, group-minutes-v2, apparent-catalog, receiver-projection, streaming-standards, stride-fix, metrics-stride, schlick, standards, ggx, gpu-cull, disk)";
+        let text = b"flare-ffi 1.12.7 (ABI 4, annual-assessment, adaptive-sampling, catalog-coverage, fine-facet, summary-fine, group-minutes-v2, apparent-catalog, receiver-projection, streaming-standards, stride-fix, metrics-stride, schlick, standards, ggx, gpu-cull, disk)";
         if out_capacity < text.len() {
             return Err(format!(
                 "version buffer is {out_capacity} bytes, {} required", text.len()));

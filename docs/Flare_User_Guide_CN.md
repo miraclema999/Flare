@@ -1,10 +1,10 @@
-# Flare 1.12.6 中文用户手册
+# Flare 1.12.7 中文用户手册
 
-**适用版本：Flare 1.12.6（ABI 4，Rhino 8.20+ / Rhino 9.1+，Windows x64；Rhino 8 提供 8.20 与 8.38 两种构建）**
+**适用版本：Flare 1.12.7（ABI 4，Rhino 8.20+ / Rhino 9.1+，Windows x64；Rhino 8 提供 8.20 与 8.38 两种构建）**
 
 Flare 是一个面向建筑幕墙的**反射眩光分析插件**：用 GPU 反向光线追踪求“太阳 → 反射面 → 观察点”的镜面/粗糙反射路径，再把结果整理成全年、逐时、逐分钟、逐面和逐时刻的眩光指标，并提供反射天空圆盘/天球的可视化。
 
-> 本文档按 **1.12.6** 组件、引脚与公开接口编写。共 **27 个 C# 组件**（随 `FlareSolver.gha` 安装；其中 `Flare Examples` 与 `Flare Minute Plot` 为原型）+ **3 个材质 Value List 用户对象**（`.ghuser`，已随 Yak 包安装；只有手动安装时才需复制）。Results 按功能分三段：合规判定（`Flare Annual Basis` + 7 个 S 电池 + `Flare S2 Evidence`）、时间/测点读取、表面图。**1.12.4** 将公开 `FlareReaders` API 与当前 GH 电池输出对齐（`ReadAnnualBasis`、`ReadS1Window`/`ReadS2Window`/`ReadS3Window`、`ReadS1S2Road`/`ReadS3Road`、`ReadS2Evidence`、`ReadS4Window`/`ReadS4Road`），原低层接口改名为 `ReadAnnualDetails`/`ReadS4Details`/`ReadGeometryDetails`；并新增 Rhino 8.20+ 兼容 Yak 包（`rh8_20`）。核心 ABI 仍为 4，规则版本 `1.11.0-r3`，数值口径不变。1.12.4 补充新增 `Flare Minute Standard`、`Flare Minute Plot` 标准模式、S 电池尾部可选 `target_segments_` 输入与段表 tooltip；组件数 26→27、S 电池输入数 +1、Minute Plot 输入数 +1。**1.12.5** 将 GPU 混合裁剪设为默认启用：`Flare Solver Settings` 的 `mixed_cull_` 默认 **True**，不连接 Settings 时 Solver 也默认走混合裁剪；需要旧路径可设 `mixed_cull_=False` 或启动前设 `FLARE_GPU_CULL_ALGO=legacy|c2`。ABI 4、规则 `1.11.0-r3`、27 组件与 7 模板不变。**1.12.6** 修复 `disk_integration_` 开启时掠射事件的大椭圆足迹在 `DiskFootprint::mark` 中导致网格跨度整数溢出、绕过 4096 格保护而长时间停滞的 bug；包内 Examples 模板后续加入自包含 `TemplateOPPO.gh`，共 **8 个模板**。
+> 本文档按 **1.12.7** 组件、引脚与公开接口编写。共 **27 个 C# 组件**（随 `FlareSolver.gha` 安装；其中 `Flare Examples` 与 `Flare Minute Plot` 为原型）+ **3 个材质 Value List 用户对象**（`.ghuser`，已随 Yak 包安装；只有手动安装时才需复制）。Results 按功能分三段：合规判定（`Flare Annual Basis` + 7 个 S 电池 + `Flare S2 Evidence`）、时间/测点读取、表面图。**1.12.4** 将公开 `FlareReaders` API 与当前 GH 电池输出对齐（`ReadAnnualBasis`、`ReadS1Window`/`ReadS2Window`/`ReadS3Window`、`ReadS1S2Road`/`ReadS3Road`、`ReadS2Evidence`、`ReadS4Window`/`ReadS4Road`），原低层接口改名为 `ReadAnnualDetails`/`ReadS4Details`/`ReadGeometryDetails`；并新增 Rhino 8.20+ 兼容 Yak 包（`rh8_20`）。核心 ABI 仍为 4，规则版本 `1.11.0-r3`，数值口径不变。1.12.4 补充新增 `Flare Minute Standard`、`Flare Minute Plot` 标准模式、S 电池尾部可选 `target_segments_` 输入与段表 tooltip；组件数 26→27、S 电池输入数 +1、Minute Plot 输入数 +1。**1.12.5** 将 GPU 混合裁剪设为默认启用：`Flare Solver Settings` 的 `mixed_cull_` 默认 **True**，不连接 Settings 时 Solver 也默认走混合裁剪；需要旧路径可设 `mixed_cull_=False` 或启动前设 `FLARE_GPU_CULL_ALGO=legacy|c2`。ABI 4、规则 `1.11.0-r3`、27 组件与 7 模板不变。**1.12.6** 修复 `disk_integration_` 开启时掠射事件的大椭圆足迹在 `DiskFootprint::mark` 中导致网格跨度整数溢出、绕过 4096 格保护而长时间停滞的 bug；包内 Examples 模板后续加入自包含 `TemplateOPPO.gh`，共 **8 个模板**。**1.12.7** 为 Yak 打包元数据与版本同步更新，功能、ABI 4、规则 `1.11.0-r3`、27 个组件与 8 个模板均与 1.12.6 相同。
 >
 > 阅读提示：表格中的 `\|` 只是为了 Markdown 表格不断列；实际材质字符串用单个 `|` 分隔，例如 `lowe_16|constant|0.16`。
 
@@ -75,27 +75,27 @@ Annual Basis / S1–S4 合规电池 / HOY / Minute / Face / Nearest
 
 | 发行包 | 适用 Rhino | 引用 |
 |---|---|---|
-| `flare-1.12.6-rh8_20-win.yak` | **Rhino 8.20+** | RhinoCommon / Grasshopper 8.20（覆盖 8.20–8.37） |
-| `flare-1.12.6-rh8_38-win.yak` | **Rhino 8.38+** | RhinoCommon / Grasshopper 8.38 |
-| `flare-1.12.6-rh9_1-win.yak` | **Rhino 9.1+** | RhinoCommon / Grasshopper 9.1 |
+| `flare-1.12.7-rh8_20-win.yak` | **Rhino 8.20+** | RhinoCommon / Grasshopper 8.20（覆盖 8.20–8.37） |
+| `flare-1.12.7-rh8_38-win.yak` | **Rhino 8.38+** | RhinoCommon / Grasshopper 8.38 |
+| `flare-1.12.7-rh9_1-win.yak` | **Rhino 9.1+** | RhinoCommon / Grasshopper 9.1 |
 
-- Yak 包名：`Flare`；版本：`1.12.6`；平台：Windows x64。
+- Yak 包名：`Flare`；版本：`1.12.7`；平台：Windows x64。
 - Rhino 8 的两个包都安装到同一包目录：8.38+ 优先 `rh8_38`，8.20–8.37（或其他无法加载 `rh8_38` 的 Rhino 8）安装 `rh8_20`。本轮未构建 Rhino 8.0–8.19（.NET 7）与 Rhino 7 兼容包。
 - 只安装与当前 Rhino 匹配的包。本地 `.yak` 安装是显式安装，不校验分发标签，装错版本可能无法加载。
 - 原生库 `flare_ffi.dll` 与 `FlareSolver.gha` 同目录；Solver 的 `report` 会打印实际版本、ABI 与原生库路径。
 - 本文只核对本地签核产物；公共 PackageManager 的实际可见性以服务器为准，不能仅凭本地 `.yak` 文件推断。
-- Yak 包在 `misc\manuals\` 中随附中英文用户手册与 Agent 调用手册：`User_Guide_CN.md`、`User_Guide_EN.md`、`Agent_Manual_CN.md`、`Agent_Manual_EN.md`；安装后位于 `%APPDATA%\McNeel\Rhinoceros\packages\<rhino>\Flare\1.12.6\misc\manuals\`。包内还包含 `misc\README.md`、`misc\INTERFACE.md`、`misc\THIRD_PARTY_NOTICES.md` 与 `misc\Foton-MIT.txt`。
+- Yak 包在 `misc\manuals\` 中随附中英文用户手册与 Agent 调用手册：`User_Guide_CN.md`、`User_Guide_EN.md`、`Agent_Manual_CN.md`、`Agent_Manual_EN.md`；安装后位于 `%APPDATA%\McNeel\Rhinoceros\packages\<rhino>\Flare\1.12.7\misc\manuals\`。包内还包含 `misc\README.md`、`misc\INTERFACE.md`、`misc\THIRD_PARTY_NOTICES.md` 与 `misc\Foton-MIT.txt`。
 
 **本地 Yak 安装**：先关闭对应 Rhino，再在 PowerShell 中执行其一，随后重启 Rhino/Grasshopper：
 
 ```powershell
-& "C:\Program Files\Rhino 8\System\Yak.exe" install "<目录>\flare-1.12.6-rh8_38-win.yak"
+& "C:\Program Files\Rhino 8\System\Yak.exe" install "<目录>\flare-1.12.7-rh8_38-win.yak"
 # Rhino 8.20-8.37 改用：
-# & "C:\Program Files\Rhino 8\System\Yak.exe" install "<目录>\flare-1.12.6-rh8_20-win.yak"
-& "C:\Program Files\Rhino 9\System\Yak.exe" install "<目录>\flare-1.12.6-rh9_1-win.yak"
+# & "C:\Program Files\Rhino 8\System\Yak.exe" install "<目录>\flare-1.12.7-rh8_20-win.yak"
+& "C:\Program Files\Rhino 9\System\Yak.exe" install "<目录>\flare-1.12.7-rh9_1-win.yak"
 ```
 
-**不要混用开发目录中的通用 GHA**：当前 `dist/FlareSolver.gha` 是旧版遗留文件。若必须手动安装，应使用与 Rhino 对应的构建文件 `dist/FlareSolverRH8.gha`、`dist/FlareSolverRH820.gha` 或 `dist/FlareSolverRH9.gha`，并保持其与 1.12.6 `flare_ffi.dll` 同目录；优先使用完整 Yak，避免 GHA/DLL 版本锁报错。
+**不要混用开发目录中的通用 GHA**：当前 `dist/FlareSolver.gha` 是旧版遗留文件。若必须手动安装，应使用与 Rhino 对应的构建文件 `dist/FlareSolverRH8.gha`、`dist/FlareSolverRH820.gha` 或 `dist/FlareSolverRH9.gha`，并保持其与 1.12.7 `flare_ffi.dll` 同目录；优先使用完整 Yak，避免 GHA/DLL 版本锁报错。
 
 ### 2.2 三个材质电池是 `.ghuser`（Yak 包内含）
 
@@ -111,7 +111,7 @@ Annual Basis / S1–S4 合规电池 / HOY / Minute / Face / Nearest
 %APPDATA%\McNeel\Rhinoceros\packages\<rhino>\Flare\<version>\
 ```
 
-Grasshopper 的 `Folders.UserObjectFolders` 会扫描已安装 Yak 包目录（例如 `...\packages\9.0\Flare\1.12.5`），所以通过 PackageManager / `yak install` 安装 1.12.6 后，重启 Grasshopper 即可在 **Flare / Materials** 看到三个电池，**无需手动复制**。
+Grasshopper 的 `Folders.UserObjectFolders` 会扫描已安装 Yak 包目录（例如 `...\packages\9.0\Flare\1.12.5`），所以通过 PackageManager / `yak install` 安装 1.12.7 后，重启 Grasshopper 即可在 **Flare / Materials** 看到三个电池，**无需手动复制**。
 
 **手动安装（不使用 Yak）**：把 `dist/user_objects/*.ghuser` 复制到：
 
@@ -168,7 +168,7 @@ _occluders ───────────────────────
 3. **检测点**：`_points` 至少一个；`_eye_directions` 是每个点的视线前向，必选。
 4. **视线/半球轴**：`_directions` 默认 `+Z`，可留空；墙挂传感器建议改成墙面法线方向。
 5. **其他 Solver 输入**：`_materials` 留空则用 `fresnel_single|1.52`；`_target_types` 留空为 `window`。
-6. **运行**：把 `_run` 设为 `True`。Solver 报告应出现 `Flare Reverse Glare Solver 1.12.6`、`flare-ffi 1.12.6 ... ABI 4` 和指向 1.12.6 安装目录的 `Native library: ...flare_ffi.dll`。
+6. **运行**：把 `_run` 设为 `True`。Solver 报告应出现 `Flare Reverse Glare Solver 1.12.7`、`flare-ffi 1.12.7 ... ABI 4` 和指向 1.12.7 安装目录的 `Native library: ...flare_ffi.dll`。
 7. **读取**：先接 `Flare Annual Basis` 获取统一行序与公共指标，再接所需的 S 电池（S1–S4）、HOY/Minute/Face 电池；所有 S 电池的 `target_ids`/`status` 与 Basis 行序一致。下游会自动出数。
 
 ### 3.3 最小场景建议值
@@ -978,7 +978,7 @@ Series ────────────────────────�
 
 **输入/输出**：无输入；输出 `template_path` 为最后一次插入的模板路径。
 
-**1.12.6 包内模板（8 个；前 7 个与 1.12.4 场景一致，另含 TemplateOPPO）**：
+**1.12.7 包内模板（8 个；前 7 个与 1.12.4 场景一致，另含 TemplateOPPO）**：
 
 | 菜单/文件 | 对应场景 | 内容 |
 |---|---|---|
@@ -1004,7 +1004,7 @@ Series ────────────────────────�
 
 - **不做 Undo**：插入前请保存当前文档；模板固定偏移 `+40,+40`，可能与已有组件重叠。
 - 只扫描安装包内 `templates/`，不下载远程模板；组件通过 GUID 引用，目标机器必须已安装兼容的 Flare。
-- 模板菜单优先定位已安装的 Yak 包目录（`proxy.Location`/安装包路径），不依赖 Rhino 当前工作目录；若目标机器只有旧版组件，模板可能显示未识别对象，请安装 1.12.6+ 包。
+- 模板菜单优先定位已安装的 Yak 包目录（`proxy.Location`/安装包路径），不依赖 Rhino 当前工作目录；若目标机器只有旧版组件，模板可能显示未识别对象，请安装 1.12.7+ 包。
 
 ---
 
@@ -1462,16 +1462,16 @@ Solver.run_id ─► GH C# Script / 同进程自定义组件
 | S 电池无数据/全零或大量 N/A | 无事件、目标类型域不匹配（status=2）、run_id 错 | 先看 Solver `event_count` 和 `report`；核对 `_target_types` 与 `Flare Annual Basis.target_types` |
 | Face Luminance 大部分为 0 | 单时刻只有镜面方向落在太阳盘内的面非零 | 物理稀疏；换时刻、看 Annual/HOY，或开 GGX |
 | HUD 看不到 | GH 面板挡住视口 / 锚点在视口外 / visset 未接 | 最大化视口、降低 `anchor_x_`、检查 `visset`；Rhino 9 用 `rh9_1` 包 |
-| 材质预设电池缺失 | 旧包未包含 `.ghuser`，或手动安装没复制 | 安装 1.12.6 Yak 包（已含 `.ghuser`）；手动安装则复制到 `%APPDATA%\Grasshopper\UserObjects\Flare`；删除重复旧副本 |
+| 材质预设电池缺失 | 旧包未包含 `.ghuser`，或手动安装没复制 | 安装 1.12.7 Yak 包（已含 `.ghuser`）；手动安装则复制到 `%APPDATA%\Grasshopper\UserObjects\Flare`；删除重复旧副本 |
 | 包安装后无法加载 | 装错 Rhino 版本 | Rhino 8 用 `rh8_38`，Rhino 9 用 `rh9_1` |
 | `flare_ffi.dll` 加载失败 | DLL 不在 `.gha` 同目录 / 路径被覆盖 | 用 Yak 包安装；看 Solver `report` 的 `Native library` 行 |
-| 报告显示旧版本或 ABI 不匹配 | 使用了开发目录遗留的通用 `FlareSolver.gha`，或混用了 DLL | 改装匹配的 1.12.6 Yak；手动安装只用 `FlareSolverRH8.gha` / `FlareSolverRH820.gha` / `FlareSolverRH9.gha` |
+| 报告显示旧版本或 ABI 不匹配 | 使用了开发目录遗留的通用 `FlareSolver.gha`，或混用了 DLL | 改装匹配的 1.12.7 Yak；手动安装只用 `FlareSolverRH8.gha` / `FlareSolverRH820.gha` / `FlareSolverRH9.gha` |
 | 大场景没有 HOY / Minute / Face Luminance | 已自动或手动进入 summary | 对目标建筑关闭 summary 并重解；不要只切换下游电池 |
 | summary 下 S 电池/Annual Basis 报 target grouping 错误 | 多检测点共享同一 `_target_id` | 改成每点唯一 ID，或关闭 summary 后使用目标合并 |
 | summary 下 S4 Window / S4 Road 报 fixed presets | 年龄、阈值、Lb、模型或豁免组合不在七组预设中 | 选用默认预设或第 16.5 节预设，或关闭 summary 使用自定义参数 |
 | summary 下 `timeStride > 1` 报错 | 流式只保存 stride 1 汇总 | 改为 1；需要抽样读取时关闭 summary 重解 |
 | API 报 `Unknown run_id` | 跨进程、重启、结果已 Release/LRU 淘汰或来自旧 Python 前端 | 在同一 Rhino 进程重新运行 C# Solver 并立即读取 |
-| C# 脚本找不到 `FlareSolver` | 未安装/加载 Flare，或脚本未引用 GHA | 先运行 1.12.6 Solver，并在脚本程序集引用中添加安装目录的 `FlareSolver.gha` |
+| C# 脚本找不到 `FlareSolver` | 未安装/加载 Flare，或脚本未引用 GHA | 先运行 1.12.7 Solver，并在脚本程序集引用中添加安装目录的 `FlareSolver.gha` |
 | 曲面细面片似乎未生效 | 场景为共面归并组；或把 Summary+fine 误当成 Full+fine | 查看 `Storage mode` / `Fine facets` 报告行；Summary+fine 只给聚合证据，逐事件明细需 Full+fine |
 
 ---
@@ -1567,15 +1567,15 @@ tag|model|value
 
 ### 16.2 程序集在哪里，如何取得 `run_id`
 
-安装 1.12.6 后，程序集通常位于：
+安装 1.12.7 后，程序集通常位于：
 
 ```text
-Rhino 8: %APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\FlareSolver.gha
-Rhino 9: %APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.6\FlareSolver.gha
+Rhino 8: %APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\FlareSolver.gha
+Rhino 9: %APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.7\FlareSolver.gha
 ```
 
 - 程序集名与命名空间均为 `FlareSolver`；当前项目目标为 **.NET 8 / Windows x64**。
-- Rhino 8 的 `rh8_20`（Rhino 8.20+）与 `rh8_38`（Rhino 8.38+）安装后程序集位置相同（均在 `packages\8.0\Flare\1.12.6\`）；按本机 Rhino 版本选择对应 Yak。
+- Rhino 8 的 `rh8_20`（Rhino 8.20+）与 `rh8_38`（Rhino 8.38+）安装后程序集位置相同（均在 `packages\8.0\Flare\1.12.7\`）；按本机 Rhino 版本选择对应 Yak。
 - 仅在 Rhino 的 GH C# Script 中调用时，不需要额外的 Flare SDK。若脚本编辑器没有自动解析命名空间，在它的程序集引用中添加上述**已安装** GHA；不要只复制 GHA 到孤立目录而遗漏同目录 `flare_ffi.dll`。
 - 开发自己的 GH 组件/Rhino 插件时，可引用同一 GHA；仍需按 Rhino 与 .NET 8 配置通常的开发环境。
 - 先运行 C# **Flare Reverse Glare Solver**，把输出的 `run_id` 作为字符串传给脚本或自定义组件。API 与 GH 电池共享同一进程的结果库。
@@ -1836,8 +1836,8 @@ int releasedCount = FlareSolver.FlareResultStore.ReleaseAll();
 - summary 下原生 `flare_event_count` 不能当作流式总事件数；需要总量时使用 `FlareSolveStats.accepted` 等求解统计口径。
 - 原生细面片接口为 `flare_set_fine_facet_mode(mode, omega_ratio)`：GH 使用 `mode=1, omega_ratio=1.0`，原生默认模式为关闭；Summary+fine 直接运行，只有 `retain_candidates_=1` 或需要逐事件明细时才转 Full。`mode=2` 和诊断环境变量不属于普通用户工作流。
 
-**推荐结论**：需要程序直出聚合数据时，安装对应 Rhino 的 Flare 1.12.6 包，在同一 Rhino/GH 进程中引用 `FlareSolver.gha`，由 Solver 获取 `run_id` 后调用 `FlareReaders`：需要与 GH 电池一致的结果用对齐层（16.4.1），需要原始低层字段用详细层（16.4.2）。需要 HOY/Minute 等展示序列时使用对应 GH 电池；需要完整逐事件数据或独立外部求解 SDK 时，应另行评估底层 FFI 集成，而不是假设已有任意文件 API。
+**推荐结论**：需要程序直出聚合数据时，安装对应 Rhino 的 Flare 1.12.7 包，在同一 Rhino/GH 进程中引用 `FlareSolver.gha`，由 Solver 获取 `run_id` 后调用 `FlareReaders`：需要与 GH 电池一致的结果用对齐层（16.4.1），需要原始低层字段用详细层（16.4.2）。需要 HOY/Minute 等展示序列时使用对应 GH 电池；需要完整逐事件数据或独立外部求解 SDK 时，应另行评估底层 FFI 集成，而不是假设已有任意文件 API。
 
 ---
 
-*Flare 1.12.6 中文用户手册。若组件引脚与本文不一致，请以实际 1.12.6 `FlareSolver.gha` 的引脚和 `report` 为准。*
+*Flare 1.12.7 中文用户手册。若组件引脚与本文不一致，请以实际 1.12.7 `FlareSolver.gha` 的引脚和 `report` 为准。*

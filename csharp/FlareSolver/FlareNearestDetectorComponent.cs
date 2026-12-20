@@ -170,7 +170,7 @@ namespace FlareSolver
         internal void Build()
         {
             var report = new StringBuilder();
-            report.AppendLine("Flare Nearest Detector 1.12.6");
+            report.AppendLine("Flare Nearest Detector 1.12.7");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; detector {1} of {2} (target '{3}'); distance {4:G6}",
                 RunId, Index, Count, TargetId, Distance).AppendLine();

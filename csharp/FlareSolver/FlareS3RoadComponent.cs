@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
@@ -263,7 +263,7 @@ namespace FlareSolver
                     BatteryStatus.Count(Status, BatteryStatus.NotApplicable),
                     BatteryStatus.Count(Status, BatteryStatus.Unknown));
                 var report = new StringBuilder();
-                report.AppendLine("Flare S3 Road 1.12.6 (German FBA 2025 screening)");
+                report.AppendLine("Flare S3 Road 1.12.7 (German FBA 2025 screening)");
                 report.AppendLine("Rule: per driver detector, fail when max L_spec > " +
                     "30,000 cd/m2 for events with |horizontal| <= 30 deg " +
                     "(L_spec = B * pi / Omega_sun * fill; equality passes). Native " +

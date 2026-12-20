@@ -392,7 +392,7 @@ namespace FlareSolver
             var report = new StringBuilder();
             if (standard > 0)
             {
-                report.AppendLine("Flare Minute Plot 1.12.6 / standard " +
+                report.AppendLine("Flare Minute Plot 1.12.7 / standard " +
                     "compliance heat-map");
                 report.AppendFormat(CultureInfo.InvariantCulture,
                     "Standard: {0}; year {1}; {2} days; {3} rows/day ({4}); " +
@@ -449,7 +449,7 @@ namespace FlareSolver
             }
             else
             {
-                report.AppendLine("Flare Minute Plot 1.12.6 / annual heat-map");
+                report.AppendLine("Flare Minute Plot 1.12.7 / annual heat-map");
                 report.AppendFormat(CultureInfo.InvariantCulture,
                     "Year {0}; {1} days; {2} rows/day ({3}); cells {4}",
                     year, days, rows, hourly ? "hourly" : "minute", cellCount)

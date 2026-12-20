@@ -2,7 +2,7 @@
 
 Flare is a **GPU-accelerated reflected-glare analysis plugin for Rhino 8 / Rhino 9 and Grasshopper**. It performs reverse ray tracing from observer points through specular/rough reflective facades to the sun and reports annual, hour-of-year, per-minute, per-face and per-instant glare metrics.
 
-**Current release:** 1.12.6 · **Core ABI:** 4 · **Rule version:** `1.11.0-r3`  
+**Current release:** 1.12.7 · **Core ABI:** 4 · **Rule version:** `1.11.0-r3`  
 **Components:** 27 C# Grasshopper components + 3 material Value List `.ghuser` user objects  
 **Example templates:** 8 (`Flare Examples` component right-click → Examples)
 
@@ -26,16 +26,16 @@ Download the Yak package matching your Rhino from the repository's **Releases** 
 
 | Rhino | Package |
 |---|---|
-| Rhino 8.20–8.37 | `flare-1.12.6-rh8_20-win.yak` |
-| Rhino 8.38+ | `flare-1.12.6-rh8_38-win.yak` |
-| Rhino 9.1+ | `flare-1.12.6-rh9_1-win.yak` |
+| Rhino 8.20–8.37 | `flare-1.12.7-rh8_20-win.yak` |
+| Rhino 8.38+ | `flare-1.12.7-rh8_38-win.yak` |
+| Rhino 9.1+ | `flare-1.12.7-rh9_1-win.yak` |
 
 Close Rhino, then install with Yak (or use Rhino's PackageManager):
 
 ```powershell
-& "C:\Program Files\Rhino 8\System\Yak.exe" install "path\to\flare-1.12.6-rh8_38-win.yak"
-# Rhino 8.20-8.37: use flare-1.12.6-rh8_20-win.yak
-# Rhino 9: use flare-1.12.6-rh9_1-win.yak
+& "C:\Program Files\Rhino 8\System\Yak.exe" install "path\to\flare-1.12.7-rh8_38-win.yak"
+# Rhino 8.20-8.37: use flare-1.12.7-rh8_20-win.yak
+# Rhino 9: use flare-1.12.7-rh9_1-win.yak
 ```
 
 The package installs `FlareSolver.gha`, `flare_ffi.dll`, the three material `.ghuser` user objects, the 8 example templates and the manuals under `misc/manuals/`.
@@ -68,12 +68,12 @@ licenses/               Third-party licence texts
 
 - [Chinese user guide](docs/Flare_User_Guide_CN.md)
 - [English user guide](docs/Flare_User_Guide_EN.md)
-- [Agent invocation manual (CN)](docs/Flare_1.12.6_实验调用手册_Agent版.md)
-- [Agent invocation manual (EN)](docs/Flare_1.12.6_Experiment_Invocation_Manual_Agent_EN.md)
+- [Agent invocation manual (CN)](docs/Flare_1.12.7_实验调用手册_Agent版.md)
+- [Agent invocation manual (EN)](docs/Flare_1.12.7_Experiment_Invocation_Manual_Agent_EN.md)
 - [Group-Minute export API](docs/Flare_GroupMinutes_API_CN.md)
 - [Component I/O and connections](docs/component_io_and_connections.md)
 - [Interface reference](INTERFACE.md)
-- [1.12.6 release record](docs/Flare_1.12.6_Delivery_20261221.md)
+- [1.12.7 release record](docs/Flare_1.12.7_Delivery_20261221.md)
 
 ## Building from source
 

@@ -226,7 +226,7 @@ namespace FlareSolver
                     "{0} targets / {1} points | {2:F2} s",
                     TargetIds.Length, DetectorCount, Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare Annual Basis 1.12.6 (standard-independent)");
+                report.AppendLine("Flare Annual Basis 1.12.7 (standard-independent)");
                 report.AppendFormat(CultureInfo.InvariantCulture,
                     "Run: {0}; storage: {1}; detectors: {2}; targets: {3} " +
                     "({4} window, {5} driver).",

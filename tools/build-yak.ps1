@@ -35,11 +35,11 @@ Copy-Item (Join-Path $root "docs\Flare_User_Guide_CN.md") (Join-Path $manuals "U
 Copy-Item (Join-Path $root "docs\Flare_User_Guide_EN.md") (Join-Path $manuals "User_Guide_EN.md")
 # Resolve the Chinese Agent manual by an ASCII wildcard so this script also runs
 # correctly under Windows PowerShell 5.1 (which reads BOM-less UTF-8 as ANSI).
-$manualCn = Get-ChildItem (Join-Path $root "docs") -Filter "Flare_1.12.6_*Agent*.md" |
+$manualCn = Get-ChildItem (Join-Path $root "docs") -Filter "Flare_1.12.7_*Agent*.md" |
     Where-Object { $_.Name -notlike "*_EN.md" } | Select-Object -First 1
 if ($null -eq $manualCn) { throw "Chinese Agent manual not found in docs" }
 Copy-Item $manualCn.FullName (Join-Path $manuals "Agent_Manual_CN.md") -ErrorAction Stop
-Copy-Item (Join-Path $root "docs\Flare_1.12.6_Experiment_Invocation_Manual_Agent_EN.md") (Join-Path $manuals "Agent_Manual_EN.md") -ErrorAction Stop
+Copy-Item (Join-Path $root "docs\Flare_1.12.7_Experiment_Invocation_Manual_Agent_EN.md") (Join-Path $manuals "Agent_Manual_EN.md") -ErrorAction Stop
 # Yak package icon (manifest.yml: icon: flare-package-icon.png)
 Copy-Item (Join-Path $root "yak/flare-package-icon.png") $Stage
 # Grasshopper material Value List user objects. Yak installs .ghuser files

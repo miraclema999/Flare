@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
@@ -260,7 +260,7 @@ namespace FlareSolver
                     BatteryStatus.Count(Status, BatteryStatus.NotApplicable),
                     BatteryStatus.Count(Status, BatteryStatus.Unknown), Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare S1/S2 Road 1.12.6 (driver prohibition)");
+                report.AppendLine("Flare S1/S2 Road 1.12.7 (driver prohibition)");
                 report.AppendLine("Rule: S1 and S2 share the same driver prohibition: " +
                     "severity >= slight, |horizontal| <= 30 deg, vertical 0-20 deg " +
                     "upward (negative depression rejected), finite first-hit distance " +

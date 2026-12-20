@@ -633,11 +633,11 @@ internal static unsafe class Program
                     s4Details.ProjectionStatus[d];
         }
         Check(s4Match, "S4 Window aligned values must match S4 details");
-        Check(s2EvidenceAligned.Report.Contains("Flare S2 Evidence 1.12.6")
-            && s1Aligned.Report.Contains("Flare S1 Window 1.12.6")
-            && s4WindowAligned.Report.Contains("Flare S4 Window 1.12.6")
-            && basis.Report.Contains("Flare Annual Basis 1.12.6"),
-            "aligned reports carry 1.12.6 battery headers");
+        Check(s2EvidenceAligned.Report.Contains("Flare S2 Evidence 1.12.7")
+            && s1Aligned.Report.Contains("Flare S1 Window 1.12.7")
+            && s4WindowAligned.Report.Contains("Flare S4 Window 1.12.7")
+            && basis.Report.Contains("Flare Annual Basis 1.12.7"),
+            "aligned reports carry 1.12.7 battery headers");
         Console.WriteLine("public readers check: PASS");
         return 0;
     }

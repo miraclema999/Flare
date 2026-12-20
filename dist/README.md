@@ -1,6 +1,13 @@
-# Flare 1.12.6 / 1.12.5 / 1.12.4 / 1.12.3 / 1.12.2 / 1.12.1 / 1.11.4 / 1.11.3 / 1.11.2 / 1.11.1 / 1.11.0 / 1.10.0 / 1.9.8 / 1.9.7 / 1.9.6 / 1.9.5 / 1.9.4 / 1.9.3 / 1.9.2 / 1.9.0 — Rhino 8 / Rhino 9 发行说明
+# Flare 1.12.7 / 1.12.6 / 1.12.5 / 1.12.4 / 1.12.3 / 1.12.2 / 1.12.1 / 1.11.4 / 1.11.3 / 1.11.2 / 1.11.1 / 1.11.0 / 1.10.0 / 1.9.8 / 1.9.7 / 1.9.6 / 1.9.5 / 1.9.4 / 1.9.3 / 1.9.2 / 1.9.0 — Rhino 8 / Rhino 9 发行说明
 
-> 文档状态：1.12.6 本地交付候选。公共 PackageManager 尚未由本次工作发布；实际安装与加载证据见 `docs/Flare_1.12.6_Delivery_20261221.md`。
+> 文档状态：1.12.7 本地交付候选（打包元数据与版本同步；功能与 1.12.6 相同）。1.12.6 已发布到公共 Yak（manifest description 过长）；1.12.7 尚未推送；实际安装与加载证据见 `docs/Flare_1.12.7_Delivery_20261221.md`。
+
+**1.12.7（2026-12-21，核心 ABI 4）Yak 打包元数据与版本同步**
+
+- 1.12.6 已推送到公共 Yak 后，因 manifest `description` 为 1.7.1–1.12.6 历史发行说明逐版追加（21,610 字符）且已发布版本不可编辑，按 Yak 官方规则升级版本号重发。
+- `yak/manifest.yml` 的 `description` 精简为包简介（约 0.9 KB），版本同步为 **1.12.7**：`FlareSolver.csproj`、C# 各电池报告头、`FlareInterop.EnsureAbi` 版本检查、`FlareMetricsCheck` 断言、`flare-ffi` 版本串、中英文用户手册/Agent 手册、`INTERFACE.md` 与 8 个模板内嵌的 `FlareSolver, Version=1.12.7.0`。
+- 功能与 1.12.6 相同：事件/Annual/S1–S4/HOY 数值、ABI 4、规则 `1.11.0-r3`、27 个 C# 组件、8 个模板与 `.ghuser` 均未改变；仅修复 Yak 包描述与同步版本号。
+- 三个 Yak 包为 `flare-1.12.7-rh8_20-win.yak`、`flare-1.12.7-rh8_38-win.yak`、`flare-1.12.7-rh9_1-win.yak`，最终 SHA-256 与验证见 `docs/Flare_1.12.7_Delivery_20261221.md`。
 
 **1.12.6（2026-12-21，核心 ABI 4）`disk_integration_` 大椭圆足迹溢出修复**
 
@@ -189,6 +196,26 @@
 - **城市流式边界**：实际进入 `summary_only_`（包括大规模自动切换）时，细面片强制关闭。summary 支持四种 Annual 标准、几何汇总和七组 Disability 预设，但仅 `stride=1`、一检测点一目标、无连续段；HOY、Minute、Face Luminance 和路径明细仍需完整事件库。
 - **1.9.1 已正式取消**：本包与活动源码均已回退到签核 1.9.0 行为；严格共面归并、二三角组并集 fill 与诊断计数接口均为已取消实验，不再存在。
 - **公开数据 API 随 GHA 提供**：`FlareSolver.FlareReaders` 可直接返回 Annual、Disability 和几何汇总对象；不需要另下 Flare SDK，也没有独立 REST/结果文件服务。
+
+## 1.12.7 安装产物（2026-12-21 构建，未签名/未推送）
+
+| Rhino | 本地包 |
+|---|---|
+| Rhino 8.20–8.37 | `flare-1.12.7-rh8_20-win.yak` |
+| Rhino 8.38+ | `flare-1.12.7-rh8_38-win.yak` |
+| Rhino 9.1+ | `flare-1.12.7-rh9_1-win.yak` |
+
+安装前完全关闭 Rhino，然后（按本机 Rhino 版本三选一）：
+
+```powershell
+& "C:\Program Files\Rhino 8\System\Yak.exe" install "D:\Flare\distlare-1.12.7-rh8_38-win.yak"
+# Rhino 8.20-8.37 改用:
+# & "C:\Program Files\Rhino 8\System\Yak.exe" install "D:\Flare\distlare-1.12.7-rh8_20-win.yak"
+# 或 Rhino 9:
+& "C:\Program Files\Rhino 9\System\Yak.exe" install "D:\Flare\distlare-1.12.7-rh9_1-win.yak"
+```
+
+1.12.7 为 Yak 打包元数据与版本同步更新，不改变任何计算规则、ABI 4、规则 `1.11.0-r3`、组件引脚或保存格式；1.12.6 的 `disk_integration_` 足迹溢出修复与 1.12.5 的 mixed 默认全部保留。安装后 `misc\manuals\` 中可直接查看中英文用户手册与 Agent 调用手册；`misc\Foton-MIT.txt` 与 `THIRD_PARTY_NOTICES.md` 保留（`flare-vulkan` 的通用 Vulkan 运行时与设备/场景模式改编自 Foton MIT）。
 
 ## 1.12.6 安装产物（2026-12-21 构建，未签名/未推送）
 

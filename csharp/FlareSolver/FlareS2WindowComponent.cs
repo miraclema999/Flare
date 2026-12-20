@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
@@ -308,7 +308,7 @@ namespace FlareSolver
                     BatteryStatus.Count(Status, BatteryStatus.NotApplicable),
                     BatteryStatus.Count(Status, BatteryStatus.Unknown), Seconds);
                 var report = new StringBuilder();
-                report.AppendLine("Flare S2 Window 1.12.6 (CN Shanghai 2024)");
+                report.AppendLine("Flare S2 Window 1.12.7 (CN Shanghai 2024)");
                 report.AppendLine("Rule: failure = duration OR luminance. Duration: " +
                     "continuous >30 min strictly (30.0 min equals pass) on reflected " +
                     "elevation 0-45 deg. Luminance: signed detector -> first-hit " +

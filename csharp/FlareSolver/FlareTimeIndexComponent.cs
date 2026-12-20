@@ -140,7 +140,7 @@ namespace FlareSolver
                 var found = Math.Abs(difference) <= tolerance;
                 var sample = table.Sample(nearest);
                 var report = new StringBuilder();
-                report.AppendLine("Flare Solar Time Index 1.12.6");
+                report.AppendLine("Flare Solar Time Index 1.12.7");
                 report.AppendFormat(CultureInfo.InvariantCulture,
                     "Requested {0:yyyy-MM-ddTHH:mm} (local); run {1}.",
                     requested, runId).AppendLine();

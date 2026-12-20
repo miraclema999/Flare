@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -483,7 +483,7 @@ namespace FlareSolver
                 var report = new StringBuilder();
                 report.AppendLine("Flare S4 " +
                     (DomainName == "driver" ? "Road" : "Window") +
-                    " 1.12.6 / " + (Model == 1
+                    " 1.12.7 / " + (Model == 1
                         ? "Holladay (1927) / Hassall (1991)"
                         : "CIE 146:2002"));
                 report.AppendFormat(CultureInfo.InvariantCulture, "Surface: {0}",

@@ -529,7 +529,7 @@ namespace FlareSolver
         {
             var site = request.Site;
             var report = new StringBuilder();
-            report.AppendLine("Flare Reflected Sky Probe 1.12.6");
+            report.AppendLine("Flare Reflected Sky Probe 1.12.7");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Projection: {0} (projection_={1}); subdivision {2:G4} deg; " +
                 "second-segment occlusion {3}",

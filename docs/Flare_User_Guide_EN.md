@@ -1,10 +1,10 @@
-# Flare 1.12.6 User Guide (English)
+# Flare 1.12.7 User Guide (English)
 
-**Applies to: Flare 1.12.6 (ABI 4, Rhino 8.20+ / Rhino 9.1+, Windows x64; Rhino 8 has 8.20 and 8.38 builds)**
+**Applies to: Flare 1.12.7 (ABI 4, Rhino 8.20+ / Rhino 9.1+, Windows x64; Rhino 8 has 8.20 and 8.38 builds)**
 
 Flare is a **reflected-glare analysis plugin for building facades**. It uses GPU reverse ray tracing to find specular and rough reflection paths "sun → reflective surface → observer", then organizes the results into annual, hour-of-year, per-minute, per-face and per-instant glare metrics, and provides reflected-sky disc/dome visualizations.
 
-> This guide is written for the **1.12.6** components, pins and public API. There are **27 C# components** (installed with `FlareSolver.gha`; `Flare Examples` and `Flare Minute Plot` are prototypes) plus **3 material Value List user objects** (`.ghuser`, installed by the Yak package; only manual installation requires copying). Results are grouped into three ribbon sections: Compliance (`Flare Annual Basis` + 7 S batteries + `Flare S2 Evidence`), Time/detector queries, and Surface maps. **1.12.4** aligns the public `FlareReaders` API with current GH battery outputs (`ReadAnnualBasis`, `ReadS1Window`/`ReadS2Window`/`ReadS3Window`, `ReadS1S2Road`/`ReadS3Road`, `ReadS2Evidence`, `ReadS4Window`/`ReadS4Road`); the former low-level API is renamed `ReadAnnualDetails`/`ReadS4Details`/`ReadGeometryDetails`, and a Rhino 8.20+ compatible package (`rh8_20`) is added. Core ABI remains 4, rule version `1.11.0-r3`, and numerical conventions remain unchanged. The 1.12.4 supplement adds Flare Minute Standard, Minute Plot standard mode, the trailing optional target_segments_ input on the four S batteries with qualified-segment tooltips (27 C# components; +1 input on those S batteries and Minute Plot). **1.12.5** enables GPU mixed culling by default: `Flare Solver Settings` `mixed_cull_` defaults to **True**, and the Solver also uses mixed culling when no Settings battery is connected; set `mixed_cull_=False` or launch with `FLARE_GPU_CULL_ALGO=legacy|c2` for the old path. ABI 4, rule `1.11.0-r3`, 27 components and 7 templates are unchanged. **1.12.6** fixes a `disk_integration_` stall where grazing events with a huge projected footprint overflowed the grid-span guard in `DiskFootprint::mark` (i32 wrapping bypassed the 4096-cell safety check) and looped billions of cells; the package Examples templates folder adds the self-contained `TemplateOPPO.gh`, for **8 templates** in total.
+> This guide is written for the **1.12.7** components, pins and public API. There are **27 C# components** (installed with `FlareSolver.gha`; `Flare Examples` and `Flare Minute Plot` are prototypes) plus **3 material Value List user objects** (`.ghuser`, installed by the Yak package; only manual installation requires copying). Results are grouped into three ribbon sections: Compliance (`Flare Annual Basis` + 7 S batteries + `Flare S2 Evidence`), Time/detector queries, and Surface maps. **1.12.4** aligns the public `FlareReaders` API with current GH battery outputs (`ReadAnnualBasis`, `ReadS1Window`/`ReadS2Window`/`ReadS3Window`, `ReadS1S2Road`/`ReadS3Road`, `ReadS2Evidence`, `ReadS4Window`/`ReadS4Road`); the former low-level API is renamed `ReadAnnualDetails`/`ReadS4Details`/`ReadGeometryDetails`, and a Rhino 8.20+ compatible package (`rh8_20`) is added. Core ABI remains 4, rule version `1.11.0-r3`, and numerical conventions remain unchanged. The 1.12.4 supplement adds Flare Minute Standard, Minute Plot standard mode, the trailing optional target_segments_ input on the four S batteries with qualified-segment tooltips (27 C# components; +1 input on those S batteries and Minute Plot). **1.12.5** enables GPU mixed culling by default: `Flare Solver Settings` `mixed_cull_` defaults to **True**, and the Solver also uses mixed culling when no Settings battery is connected; set `mixed_cull_=False` or launch with `FLARE_GPU_CULL_ALGO=legacy|c2` for the old path. ABI 4, rule `1.11.0-r3`, 27 components and 7 templates are unchanged. **1.12.6** fixes a `disk_integration_` stall where grazing events with a huge projected footprint overflowed the grid-span guard in `DiskFootprint::mark` (i32 wrapping bypassed the 4096-cell safety check) and looped billions of cells; the package Examples templates folder adds the self-contained `TemplateOPPO.gh`, for **8 templates** in total. **1.12.7** is a Yak packaging metadata and version-sync update; functionality, ABI 4, rule version `1.11.0-r3`, 27 components and 8 templates are identical to 1.12.6.
 >
 > Reading note: `\|` in Markdown tables only prevents table column breaks; actual material strings use a single `|`, e.g. `lowe_16|constant|0.16`.
 
@@ -76,11 +76,11 @@ Annual Basis / S1–S4 compliance batteries / HOY / Minute / Face / Nearest
 
 | Package | Rhino version | References |
 |---|---|---|
-| `flare-1.12.6-rh8_20-win.yak` | **Rhino 8.20+** | RhinoCommon / Grasshopper 8.20 (covers 8.20–8.37) |
-| `flare-1.12.6-rh8_38-win.yak` | **Rhino 8.38+** | RhinoCommon / Grasshopper 8.38 |
-| `flare-1.12.6-rh9_1-win.yak` | **Rhino 9.1+** | RhinoCommon / Grasshopper 9.1 |
+| `flare-1.12.7-rh8_20-win.yak` | **Rhino 8.20+** | RhinoCommon / Grasshopper 8.20 (covers 8.20–8.37) |
+| `flare-1.12.7-rh8_38-win.yak` | **Rhino 8.38+** | RhinoCommon / Grasshopper 8.38 |
+| `flare-1.12.7-rh9_1-win.yak` | **Rhino 9.1+** | RhinoCommon / Grasshopper 9.1 |
 
-- Yak package name: `Flare`; version: `1.12.6`; platform: Windows x64.
+- Yak package name: `Flare`; version: `1.12.7`; platform: Windows x64.
 - Both Rhino 8 packages install into the same package directory: 8.38+ prefers `rh8_38`; 8.20–8.37 (or Rhino 8 versions that cannot load `rh8_38`) installs `rh8_20`. Rhino 8.0–8.19 (.NET 7) and Rhino 7 packages are not built.
 - Install only the package matching your Rhino. Local `.yak` installation is explicit and does not validate distribution tags; the wrong build may fail to load.
 - `flare_ffi.dll` sits beside `FlareSolver.gha`; the Solver `report` prints the actual version, ABI and native library path.
@@ -88,10 +88,10 @@ Annual Basis / S1–S4 compliance batteries / HOY / Minute / Face / Nearest
 - **Installed documentation**: the Yak package places the Chinese and English user guides and Agent manuals in `misc\manuals\`:
 
 ```text
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\misc\manuals\User_Guide_CN.md
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\misc\manuals\User_Guide_EN.md
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\misc\manuals\Agent_Manual_CN.md
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\misc\manuals\Agent_Manual_EN.md
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\misc\manuals\User_Guide_CN.md
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\misc\manuals\User_Guide_EN.md
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\misc\manuals\Agent_Manual_CN.md
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\misc\manuals\Agent_Manual_EN.md
 ```
 
 `misc\README.md`, `misc\INTERFACE.md`, `misc\THIRD_PARTY_NOTICES.md` and `misc\Foton-MIT.txt` are also installed.
@@ -99,13 +99,13 @@ Annual Basis / S1–S4 compliance batteries / HOY / Minute / Face / Nearest
 **Local Yak installation**: close the corresponding Rhino, run one of the following in PowerShell, then restart Rhino/Grasshopper:
 
 ```powershell
-& "C:\Program Files\Rhino 8\System\Yak.exe" install "<dir>\flare-1.12.6-rh8_38-win.yak"
+& "C:\Program Files\Rhino 8\System\Yak.exe" install "<dir>\flare-1.12.7-rh8_38-win.yak"
 # Rhino 8.20-8.37:
-# & "C:\Program Files\Rhino 8\System\Yak.exe" install "<dir>\flare-1.12.6-rh8_20-win.yak"
-& "C:\Program Files\Rhino 9\System\Yak.exe" install "<dir>\flare-1.12.6-rh9_1-win.yak"
+# & "C:\Program Files\Rhino 8\System\Yak.exe" install "<dir>\flare-1.12.7-rh8_20-win.yak"
+& "C:\Program Files\Rhino 9\System\Yak.exe" install "<dir>\flare-1.12.7-rh9_1-win.yak"
 ```
 
-**Do not mix the legacy generic GHA in the development folder**: the current `dist/FlareSolver.gha` is an old leftover. For manual installation use `dist/FlareSolverRH8.gha`, `dist/FlareSolverRH820.gha` or `dist/FlareSolverRH9.gha` with the matching 1.12.6 `flare_ffi.dll` in the same directory; prefer the complete Yak package to avoid GHA/DLL version-lock errors.
+**Do not mix the legacy generic GHA in the development folder**: the current `dist/FlareSolver.gha` is an old leftover. For manual installation use `dist/FlareSolverRH8.gha`, `dist/FlareSolverRH820.gha` or `dist/FlareSolverRH9.gha` with the matching 1.12.7 `flare_ffi.dll` in the same directory; prefer the complete Yak package to avoid GHA/DLL version-lock errors.
 
 ### 2.2 Three material batteries are `.ghuser` files (included in Yak)
 
@@ -178,7 +178,7 @@ _occluders ───────────────────────
 3. **Detectors**: at least one `_points` item; `_eye_directions` is each point's forward view direction and is required.
 4. **Directions/hemisphere axis**: `_directions` defaults to `+Z` and may be left empty; for wall-mounted sensors use the wall normal.
 5. **Other Solver inputs**: empty `_materials` uses `fresnel_single|1.52`; empty `_target_types` uses `window`.
-6. **Run**: set `_run` to `True`. The Solver report should show `Flare Reverse Glare Solver 1.12.6`, `flare-ffi 1.12.6 ... ABI 4` and a `Native library: ...flare_ffi.dll` pointing into the 1.12.6 install directory.
+6. **Run**: set `_run` to `True`. The Solver report should show `Flare Reverse Glare Solver 1.12.7`, `flare-ffi 1.12.7 ... ABI 4` and a `Native library: ...flare_ffi.dll` pointing into the 1.12.7 install directory.
 7. **Read**: connect `Flare Annual Basis` first for the shared row order and common metrics, then the required S batteries (S1–S4), HOY/Minute/Face batteries; all S battery `target_ids`/`status` follow the Basis row order. Downstream batteries solve automatically.
 
 ### 3.3 Suggested minimal values
@@ -984,7 +984,7 @@ Output `report`: result revision, fragment count, in-band/risk faces, display se
 
 **Inputs/outputs**: no inputs; output `template_path` is the path of the last inserted template.
 
-**Package templates in 1.12.6 (8: the first 7 match the 1.12.4 scenarios, plus TemplateOPPO)**:
+**Package templates in 1.12.7 (8: the first 7 match the 1.12.4 scenarios, plus TemplateOPPO)**:
 
 | Menu/file | Scenario | Contents |
 |---|---|---|
@@ -1010,7 +1010,7 @@ Output `report`: result revision, fragment count, in-band/risk faces, display se
 
 - **No Undo**: save the current document before inserting; the template uses a fixed `+40,+40` offset and may overlap existing objects.
 - Only scans the installed package's `templates/`; no remote downloads. Components are referenced by GUID, so a compatible Flare must be installed.
-- Template menu resolves the installed Yak package directory first (`proxy.Location`/package path), independent of Rhino's current working directory; on machines with only old components templates may show unrecognized objects; install 1.12.6+ package.
+- Template menu resolves the installed Yak package directory first (`proxy.Location`/package path), independent of Rhino's current working directory; on machines with only old components templates may show unrecognized objects; install 1.12.7+ package.
 
 ---
 
@@ -1109,7 +1109,7 @@ These three are **Grasshopper Value List user objects** with no inputs and one t
 
 ### 9.1 Installation
 
-**Yak install (recommended)**: the 1.12.6 `.yak` includes the three `.ghuser` files at package top level; Grasshopper scans them via `Folders.UserObjectFolders`. After restarting Grasshopper they appear under **Flare / Materials** with 24×24 icons, no manual copying needed.
+**Yak install (recommended)**: the 1.12.7 `.yak` includes the three `.ghuser` files at package top level; Grasshopper scans them via `Folders.UserObjectFolders`. After restarting Grasshopper they appear under **Flare / Materials** with 24×24 icons, no manual copying needed.
 
 Verify:
 
@@ -1117,7 +1117,7 @@ Verify:
 yak list
 ```
 
-Should show `Flare (1.12.6)`; the package directory `%APPDATA%\McNeel\Rhinoceros\packages\<rhino>\Flare\1.12.6\` should contain the three `.ghuser` files.
+Should show `Flare (1.12.7)`; the package directory `%APPDATA%\McNeel\Rhinoceros\packages\<rhino>\Flare\1.12.7\` should contain the three `.ghuser` files.
 
 **Manual install (without Yak)**: copy the three files to:
 
@@ -1468,16 +1468,16 @@ Export long-term data before releasing; call `Release(runId)` last. Do not relea
 | S battery empty/all zero or many N/A | No events, domain mismatch (`status=2`), wrong run_id | Check Solver `event_count`/`report`; verify `_target_types` vs `Flare Annual Basis.target_types` |
 | Face Luminance mostly 0 | Only faces whose mirror direction falls in the solar disk are nonzero at one instant | Physically sparse; change time, inspect Annual/HOY, or enable GGX |
 | HUD not visible | GH panel covers viewport / anchor outside / visset missing | Maximize viewport, lower `anchor_x_`, check `visset`; use `rh9_1` package on Rhino 9 |
-| Material preset batteries missing | Old package without `.ghuser`, or manual install missed them | Install 1.12.6 Yak (includes `.ghuser`); manual install copy to `%APPDATA%\Grasshopper\UserObjects\Flare`; delete duplicate old copies |
+| Material preset batteries missing | Old package without `.ghuser`, or manual install missed them | Install 1.12.7 Yak (includes `.ghuser`); manual install copy to `%APPDATA%\Grasshopper\UserObjects\Flare`; delete duplicate old copies |
 | Package won't load | Wrong Rhino version package | Rhino 8 uses `rh8_38`/`rh8_20`; Rhino 9 uses `rh9_1` |
 | `flare_ffi.dll` load fails | DLL not beside `.gha` / overwritten | Install Yak package; check Solver `report` `Native library` line |
-| Report shows old version or ABI mismatch | Legacy generic `FlareSolver.gha` from dev folder or mixed DLL | Install matching 1.12.6 Yak; manual install uses `FlareSolverRH8.gha` / `FlareSolverRH820.gha` / `FlareSolverRH9.gha` |
+| Report shows old version or ABI mismatch | Legacy generic `FlareSolver.gha` from dev folder or mixed DLL | Install matching 1.12.7 Yak; manual install uses `FlareSolverRH8.gha` / `FlareSolverRH820.gha` / `FlareSolverRH9.gha` |
 | Large scene lacks HOY / Minute / Face Luminance | Automatic or manual Summary | Turn off summary for target buildings and re-solve; do not only switch downstream batteries |
 | S battery/Annual Basis reports target grouping error in Summary | Multiple detectors share `_target_id` | Use unique ID per detector, or turn off Summary and use target merging |
 | S4 Window / S4 Road reports fixed presets in Summary | Age/threshold/Lb/model/exemption combination not in seven presets | Use default or §16.5 presets, or turn off Summary for custom parameters |
 | `timeStride > 1` errors in Summary | Streaming stores stride-1 aggregates only | Use 1; turn off Summary and re-solve for strided reads |
 | API `Unknown run_id` | Cross-process, restart, Release/LRU eviction, or old Python frontend | Re-run C# Solver in the same Rhino process and read immediately |
-| C# script cannot find `FlareSolver` | Flare not installed/loaded, or GHA not referenced | Run 1.12.6 Solver first; add installed `FlareSolver.gha` to script assembly references |
+| C# script cannot find `FlareSolver` | Flare not installed/loaded, or GHA not referenced | Run 1.12.7 Solver first; add installed `FlareSolver.gha` to script assembly references |
 | Curved fine facets seem inactive | Coplanar-merged scene, or Summary+fine mistaken for Full+fine | Check `Storage mode` / `Fine facets` report lines; Summary+fine is aggregate only, Full+fine for per-event detail |
 
 ---
@@ -1573,15 +1573,15 @@ Therefore ordinary developers **do not need a separate Flare SDK**: the high-lev
 
 ### 16.2 Where the assembly is and how to obtain `run_id`
 
-After installing 1.12.6, the assembly is usually at:
+After installing 1.12.7, the assembly is usually at:
 
 ```text
-Rhino 8: %APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\FlareSolver.gha
-Rhino 9: %APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.6\FlareSolver.gha
+Rhino 8: %APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\FlareSolver.gha
+Rhino 9: %APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.7\FlareSolver.gha
 ```
 
 - Assembly and namespace are both `FlareSolver`; target is **.NET 8 / Windows x64**.
-- Rhino 8 `rh8_20` (Rhino 8.20+) and `rh8_38` (Rhino 8.38+) install to the same package directory (`packages\8.0\Flare\1.12.6\`); choose the Yak matching your Rhino version.
+- Rhino 8 `rh8_20` (Rhino 8.20+) and `rh8_38` (Rhino 8.38+) install to the same package directory (`packages\8.0\Flare\1.12.7\`); choose the Yak matching your Rhino version.
 - When called from a Rhino GH C# Script, no extra Flare SDK is needed. If the script editor does not resolve the namespace automatically, add the **installed** GHA to its assembly references; do not copy only the GHA to an isolated directory without the sibling `flare_ffi.dll`.
 - When developing your own GH component/Rhino plugin, reference the same GHA; normal Rhino/.NET 8 development setup still applies.
 - First run the C# **Flare Reverse Glare Solver** and pass its `run_id` string to the script/custom component. API and GH batteries share the same in-process result store.
@@ -1841,8 +1841,8 @@ The low-level `flare_ffi.dll` is a **C ABI 4** native library, theoretically cal
 - Under Summary, native `flare_event_count` is not the streaming total event count; use solve statistics such as `FlareSolveStats.accepted` when a total is needed.
 - Native fine-facet API is `flare_set_fine_facet_mode(mode, omega_ratio)`: GH uses `mode=1, omega_ratio=1.0`, while native default is off; Summary+fine runs directly, switching to Full only with `retain_candidates_=1` or when per-event detail is needed. `mode=2` and diagnostic environment variables are not ordinary user workflows.
 
-**Recommendation**: to output aggregates programmatically, install the Flare 1.12.6 package for your Rhino, reference `FlareSolver.gha` in the same Rhino/GH process, get `run_id` from the Solver and call `FlareReaders`: use the aligned layer (§16.4.1) for results consistent with GH batteries, or the detailed layer (§16.4.2) for raw low-level fields. Use the corresponding GH batteries for display series such as HOY/Minute; if you need complete per-event data or an independent external solve SDK, evaluate low-level FFI integration separately rather than assuming an arbitrary file API exists.
+**Recommendation**: to output aggregates programmatically, install the Flare 1.12.7 package for your Rhino, reference `FlareSolver.gha` in the same Rhino/GH process, get `run_id` from the Solver and call `FlareReaders`: use the aligned layer (§16.4.1) for results consistent with GH batteries, or the detailed layer (§16.4.2) for raw low-level fields. Use the corresponding GH batteries for display series such as HOY/Minute; if you need complete per-event data or an independent external solve SDK, evaluate low-level FFI integration separately rather than assuming an arbitrary file API exists.
 
 ---
 
-*Flare 1.12.6 English User Guide. If component pins differ from this document, the pins and `report` of the actual 1.12.6 `FlareSolver.gha` take precedence.*
+*Flare 1.12.7 English User Guide. If component pins differ from this document, the pins and `report` of the actual 1.12.7 `FlareSolver.gha` take precedence.*

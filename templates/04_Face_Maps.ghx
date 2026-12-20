@@ -90,8 +90,8 @@
             </chunk>
             <chunk name="Library" index="2">
               <items count="6">
-                <item name="AssemblyFullName" type_name="gh_string" type_code="10">FlareSolver, Version=1.12.6.0, Culture=neutral, PublicKeyToken=null</item>
-                <item name="AssemblyVersion" type_name="gh_string" type_code="10">1.12.6.0</item>
+                <item name="AssemblyFullName" type_name="gh_string" type_code="10">FlareSolver, Version=1.12.7.0, Culture=neutral, PublicKeyToken=null</item>
+                <item name="AssemblyVersion" type_name="gh_string" type_code="10">1.12.7.0</item>
                 <item name="Author" type_name="gh_string" type_code="10"></item>
                 <item name="Id" type_name="gh_guid" type_code="9">c3f1c3a2-45a1-4f2b-9a6f-6a1d2b7e5c88</item>
                 <item name="Name" type_name="gh_string" type_code="10">Flare</item>
@@ -116,7 +116,7 @@
                     <item name="Description" type_name="gh_string" type_code="10">A panel for custom notes and text values</item>
                     <item name="InstanceGuid" type_name="gh_guid" type_code="9">63ee8f1f-e9a6-47d7-955b-31e46d300228</item>
                     <item name="Name" type_name="gh_string" type_code="10">Panel</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">04 Face Maps (12.6)</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">04 Face Maps (12.7)</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>

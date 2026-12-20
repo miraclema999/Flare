@@ -376,7 +376,7 @@ namespace FlareSolver
                 counts[Dense[index] < 4 ? Dense[index] : 0]++;
             }
             var report = new StringBuilder();
-            report.AppendLine("Flare Annual Face Glare Map 1.12.6");
+            report.AppendLine("Flare Annual Face Glare Map 1.12.7");
             report.AppendFormat(CultureInfo.InvariantCulture,
                 "Run: {0}; detector: {1}; mode {2} = {3}", RunId,
                 Detector < 0 ? "all" : Detector.ToString(CultureInfo.InvariantCulture),

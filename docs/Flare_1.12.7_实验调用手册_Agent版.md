@@ -1,8 +1,8 @@
-# Flare 1.12.6 实验调用手册（Agent 版）
+# Flare 1.12.7 实验调用手册（Agent 版）
 
 > 目标读者：负责批量实验/自动仿真的 Agent 或脚本作者。  
-> 目标：**一次配对、一次求解、可重复地读出 1.12.6 的正确结果。**  
-> 配套文档：`Flare_User_Guide_CN.md`、`Flare_GroupMinutes_API_CN.md`、`Flare_1.12.6_Delivery_20261221.md`。Yak 安装后，包内 `misc/manuals/` 提供中英文用户手册与 Agent 手册：`User_Guide_CN.md`、`User_Guide_EN.md`、`Agent_Manual_CN.md`、`Agent_Manual_EN.md`。
+> 目标：**一次配对、一次求解、可重复地读出 1.12.7 的正确结果。**  
+> 配套文档：`Flare_User_Guide_CN.md`、`Flare_GroupMinutes_API_CN.md`、`Flare_1.12.7_Delivery_20261221.md`。Yak 安装后，包内 `misc/manuals/` 提供中英文用户手册与 Agent 手册：`User_Guide_CN.md`、`User_Guide_EN.md`、`Agent_Manual_CN.md`、`Agent_Manual_EN.md`。
 
 ---
 
@@ -84,7 +84,7 @@ $env:FLARE_AUTO_SUMMARY_THRESHOLD = $AutoSummaryThreshold
 
 ## 1. 当前版本、安装与预检
 
-当前版本 **1.12.6**：核心 ABI **4**，规则版本 **`1.11.0-r3`**，27 个 C# 组件（1.12.4 补充新增 Flare Minute Standard 与 Minute Plot 标准模式；4 个 S 电池尾部新增 target_segments_；1.12.5 将 GPU 混合裁剪设为默认启用，Settings `mixed_cull_` 默认 True，不连接 Settings 时也走混合裁剪；1.12.6 修复 disk_integration_ 大椭圆足迹网格跨度溢出导致的求解停滞）。Results 功能区按三段显示：
+当前版本 **1.12.7**：核心 ABI **4**，规则版本 **`1.11.0-r3`**，27 个 C# 组件（1.12.4 补充新增 Flare Minute Standard 与 Minute Plot 标准模式；4 个 S 电池尾部新增 target_segments_；1.12.5 将 GPU 混合裁剪设为默认启用，Settings `mixed_cull_` 默认 True，不连接 Settings 时也走混合裁剪；1.12.6 修复 disk_integration_ 大椭圆足迹网格跨度溢出导致的求解停滞；1.12.7 为 Yak 打包元数据与版本同步更新，功能不变）。Results 功能区按三段显示：
 
 - **合规判定**：`Flare Annual Basis`、`Flare S1 Window`、`Flare S1/S2 Road`、`Flare S2 Window`、`Flare S2 Evidence`、`Flare S3 Window`、`Flare S3 Road`、`Flare S4 Window`、`Flare S4 Road`；
 - **时间/测点读取**：`Flare HOY Glare`、`Flare Minute Series`、`Flare Nearest Detector`；
@@ -93,9 +93,9 @@ $env:FLARE_AUTO_SUMMARY_THRESHOLD = $AutoSummaryThreshold
 ### 1.1 安装位置
 
 ```text
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\FlareSolver.gha
-%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.6\flare_ffi.dll
-%APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.6\...
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\FlareSolver.gha
+%APPDATA%\McNeel\Rhinoceros\packages\8.0\Flare\1.12.7\flare_ffi.dll
+%APPDATA%\McNeel\Rhinoceros\packages\9.0\Flare\1.12.7\...
 ```
 
 Rhino 8 与 Rhino 9 各装各的包。
@@ -109,7 +109,7 @@ Rhino 8 与 Rhino 9 各装各的包。
 | S 电池数量/形态 | S1 Window 3/13、S1/S2 Road 3/12、S2 Window 3/16、S2 Evidence 1/22、S3 Window 3/13、S3 Road 1/9、S4 Window 8/14、S4 Road 8/14 |
 | 总 C# 组件数 | **27** |
 | Solver 输入/输出数 | **16 / 4** |
-| Solver `report` 第一行 | 含 `Flare Reverse Glare Solver 1.12.6 / flare-ffi 1.12.6` |
+| Solver `report` 第一行 | 含 `Flare Reverse Glare Solver 1.12.7 / flare-ffi 1.12.7` |
 | `AnnualResult` / assessment 规则版本 | `1.11.0-r3` |
 | 原生版本串 | 含 `annual-assessment, adaptive-sampling, catalog-coverage` |
 | 运行结果存储 | 同进程最多 8 个 run；读完及时 `FlareResultStore.Release(runId)` |
@@ -433,7 +433,7 @@ CLI 自动查找 `<sparse>.coverage.csv` 与 `<sparse>.run.json`；SHA-256 不�
 
 ```json
 {
-  "flare_version": "1.12.6",
+  "flare_version": "1.12.7",
   "rule_version": "1.11.0-r3",
   "dll_sha256": "...",
   "run_id": "FLR-...",
@@ -544,7 +544,7 @@ FlareResultStore.Release(runId);
 ## 15. 实验前检查表
 
 - [ ] Rhino 启动前已设置并记录需要的 `FLARE_*` 环境变量（见第 0 节）。
-- [ ] Solver `report` 含 `Flare Reverse Glare Solver 1.12.6` 与 `flare-ffi 1.12.6`。
+- [ ] Solver `report` 含 `Flare Reverse Glare Solver 1.12.7` 与 `flare-ffi 1.12.7`。
 - [ ] 13 项 Settings、目标 ID/类型、材料、接收面法向均已显式记录。
 - [ ] `Storage mode`（Full/Summary）与 `Cull path` 已记录，而非仅凭输入假设。
 - [ ] 使用的 S 电池/公开 API 与标准（1/2/3）一致；`include_segments_` 按需设置。
