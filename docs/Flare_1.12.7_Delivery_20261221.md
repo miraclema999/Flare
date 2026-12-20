@@ -112,4 +112,4 @@
 
 1. 向公共 Yak 推送三个 1.12.7 包：`flare-1.12.7-rh8_20-win.yak`、`flare-1.12.7-rh8_38-win.yak`、`flare-1.12.7-rh9_1-win.yak`；推送后核验 `/versions/Flare` 最新为 1.12.7 且 description 为精简版。
 2. 可选：1.12.7 上线核验后执行 `yak yank Flare 1.12.6` 隐藏旧版本（yank 不可重推）。
-3. GitHub `miraclema999/Flare` 仓库同步至 1.12.7（代码/文档/模板/README）与 `v1.12.7` Release（附三个新 Yak）；旧 `v1.12.6` Release 是否删除/隐藏由用户确认。
+3. GitHub `miraclema999/Flare` 仓库已同步至 1.12.7 并推送 `main`（commit `489da8b`，代码/文档/模板/README/manifest）；`v1.12.7` Release（附三个新 Yak）待用户确认发布；旧 `v1.12.6` Release 是否删除/隐藏由用户确认。
