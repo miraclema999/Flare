@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <TargetExt>.gha</TargetExt>
+    <AssemblyName>FlareSolver</AssemblyName>
+    <RootNamespace>FlareSolver</RootNamespace>
+    <Version>1.12.6</Version>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <RhinoVersion Condition="'$(RhinoVersion)' == ''">8</RhinoVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RhinoVersion)' == '8'">
+    <RhinoCommonPath>C:\Program Files\Rhino 8\System\RhinoCommon.dll</RhinoCommonPath>
+    <GrasshopperPath>C:\Program Files\Rhino 8\Plug-ins\Grasshopper\Grasshopper.dll</GrasshopperPath>
+    <GHIoPath>C:\Program Files\Rhino 8\Plug-ins\Grasshopper\GH_IO.dll</GHIoPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RhinoVersion)' == '8.20'">
+    <RhinoCommonPath>$(MSBuildProjectDirectory)\..\..\.toolchain\rh8_20_sdk\rhinocommon\RhinoCommon.dll</RhinoCommonPath>
+    <GrasshopperPath>$(MSBuildProjectDirectory)\..\..\.toolchain\rh8_20_sdk\grasshopper\Grasshopper.dll</GrasshopperPath>
+    <GHIoPath>$(MSBuildProjectDirectory)\..\..\.toolchain\rh8_20_sdk\grasshopper\GH_IO.dll</GHIoPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RhinoVersion)' == '9'">
+    <RhinoCommonPath>C:\Program Files\Rhino 9\System\netcore\RhinoCommon.dll</RhinoCommonPath>
+    <GrasshopperPath>C:\Program Files\Rhino 9\Plug-ins\Grasshopper\Grasshopper.dll</GrasshopperPath>
+    <GHIoPath>C:\Program Files\Rhino 9\Plug-ins\Grasshopper\GH_IO.dll</GHIoPath>
+    <DefineConstants>$(DefineConstants);RHINO9</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="RhinoCommon">
+      <HintPath>$(RhinoCommonPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Grasshopper">
+      <HintPath>$(GrasshopperPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GH_IO">
+      <HintPath>$(GHIoPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Icons\*.png">
+      <LogicalName>FlareSolver.Icons.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

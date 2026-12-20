@@ -1,0 +1,193 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
+// 1.0.1 OPT-5: targeted trace that only returns the accepted paths.
+//
+// The original `target_paths.comp` writes a fixed record for every ray plus a
+// variable-length face buffer. For T3 that means ~169.5M records (6.8 GB) and
+// ~2.7 GB of faces, although only ~113.5M rays pass the native sequence test.
+// This variant keeps the identical path/acceptance logic but appends only the
+// accepted records (32 B) and their faces (face_stride u32) to compact buffers.
+// Status counts stay exact: per-workgroup shared counters are flushed once.
+
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Uniforms {
+    uint ray_count;
+    uint face_stride;
+    uint max_bounces;
+    uint active_mask;
+    uint accept;
+    float min_throughput;
+    float epsilon;
+    uint padding;
+} uniforms;
+layout(set=0,binding=0,scalar) readonly buffer Targets { TargetRay values[]; } targets;
+layout(set=0,binding=1,scalar) readonly buffer Metadata { InstanceMetadata values[]; } metadata;
+layout(set=0,binding=2,scalar) readonly buffer TriangleMaterials { uint values[]; } triangle_materials;
+layout(set=0,binding=3,scalar) readonly buffer TriangleFaces { uint values[]; } triangle_faces;
+layout(set=0,binding=4,scalar) readonly buffer Materials { Material values[]; } materials;
+layout(set=0,binding=5,scalar) readonly buffer TriangleNormals { vec3 values[]; } triangle_normals;
+layout(set=0,binding=6,scalar) readonly buffer NormalTransforms { NormalTransform values[]; } normal_transforms;
+layout(set=0,binding=7,scalar) writeonly buffer CompactRecords { GpuCompactRecord values[]; } records;
+layout(set=0,binding=8,scalar) writeonly buffer CompactFaces { uint values[]; } compact_faces;
+layout(set=0,binding=9,scalar) readonly buffer ExpectedMeta { uint values[]; } expected_meta;
+layout(set=0,binding=10,scalar) readonly buffer ExpectedFlat { uint values[]; } expected_flat;
+layout(set=0,binding=11,scalar) readonly buffer FaceGroups { uint values[]; } face_groups;
+layout(set=0,binding=12,scalar) buffer Counter { uint value; } counter;
+// 0 escaped, 1 max_bounces, 2 below_threshold, 3 invalid_reflection,
+// 4 sequence_rejected.
+layout(set=0,binding=13,scalar) buffer StatusCounters { uint values[5]; } status_counters;
+// The acceleration structure must stay the last descriptor: the host binds it
+// at `buffers.len()`.
+layout(set=0,binding=14) uniform accelerationStructureEXT scene_as;
+
+const uint LOCAL_FACES = 16u;
+shared uint wg_status[5];
+shared uint wg_count;
+shared uint wg_base;
+
+void main() {
+    uint local_ray = gl_GlobalInvocationID.x;
+    uint local_index = gl_LocalInvocationIndex;
+    if (local_index == 0u) {
+        for (uint i = 0u; i < 5u; ++i) {
+            wg_status[i] = 0u;
+        }
+        wg_count = 0u;
+    }
+    barrier();
+
+    bool valid = local_ray < uniforms.ray_count;
+    uint ray_id = 0u;
+    vec3 escape_direction = vec3(0.0);
+    float throughput = 0.0;
+    uint hit_count = 0u;
+    float first_hit_distance = 0.0;
+    uint faces[LOCAL_FACES];
+    uint local_slot = 0u;
+    bool emit = false;
+
+    if (valid) {
+        TargetRay target = targets.values[local_ray];
+        vec3 origin = target.origin;
+        vec3 direction = normalize(target.direction);
+        throughput = 1.0;
+        uint status = STATUS_INVALID_REFLECTION;
+        uint bounce_count = 0u;
+        ray_id = target.ray_id;
+
+        for (uint step = 0u; step < uniforms.face_stride; ++step) {
+            vec3 start = origin + direction * uniforms.epsilon;
+            rayQueryEXT query;
+            rayQueryInitializeEXT(
+                query, scene_as, gl_RayFlagsOpaqueEXT, uniforms.active_mask,
+                start, 0.0, direction, 1e30);
+            while (rayQueryProceedEXT(query)) {}
+            if (rayQueryGetIntersectionTypeEXT(query, true)
+                    == gl_RayQueryCommittedIntersectionNoneEXT) {
+                status = STATUS_ESCAPED;
+                escape_direction = direction;
+                break;
+            }
+            float distance = rayQueryGetIntersectionTEXT(query, true);
+            if (distance <= 1e-9) {
+                status = STATUS_ESCAPED;
+                escape_direction = direction;
+                break;
+            }
+            if (hit_count == 0u) first_hit_distance = distance + uniforms.epsilon;
+            uint instance_index = rayQueryGetIntersectionInstanceCustomIndexEXT(query, true);
+            uint triangle = metadata.values[instance_index].material_offset
+                + rayQueryGetIntersectionPrimitiveIndexEXT(query, true);
+            if (hit_count < LOCAL_FACES) {
+                faces[hit_count] = triangle_faces.values[triangle];
+            }
+            hit_count += 1u;
+            if (bounce_count >= uniforms.max_bounces) {
+                status = STATUS_MAX_BOUNCES;
+                break;
+            }
+            Material material = materials.values[triangle_materials.values[triangle]];
+            vec3 normal = transform_normal(
+                triangle_normals.values[triangle], normal_transforms.values[instance_index]);
+            if (dot(normal, direction) > 0.0) normal = -normal;
+            float reflectance = material_reflectance(material, dot(direction, normal));
+            throughput *= reflectance;
+            if (throughput < uniforms.min_throughput) {
+                status = STATUS_BELOW_THRESHOLD;
+                break;
+            }
+            float surface_offset = max(uniforms.epsilon, distance * 1e-4);
+            origin = start + direction * distance + normal * surface_offset;
+            vec3 reflected = reflect(direction, normal);
+            if (isnan(reflected.x) || isnan(reflected.y) || isnan(reflected.z)
+                    || isinf(reflected.x) || isinf(reflected.y) || isinf(reflected.z)
+                    || dot(reflected, reflected) <= 0.0) {
+                status = STATUS_INVALID_REFLECTION;
+                break;
+            }
+            direction = normalize(reflected);
+            bounce_count += 1u;
+        }
+
+        uint accepted = 0u;
+        if (status == STATUS_ESCAPED && hit_count > 0u
+                && hit_count <= uniforms.face_stride
+                && hit_count <= LOCAL_FACES) {
+            uint sequence_offset = expected_meta.values[local_ray * 2u];
+            uint sequence_length = expected_meta.values[local_ray * 2u + 1u];
+            if (hit_count != sequence_length) {
+                accepted = 2u;
+            } else {
+                accepted = 1u;
+                for (uint i = 0u; i < hit_count; ++i) {
+                    uint face = faces[i];
+                    uint expected = expected_flat.values[sequence_offset + i];
+                    if (face_groups.values[face] != expected) {
+                        accepted = 2u;
+                        break;
+                    }
+                }
+            }
+        }
+        uint bucket = status <= 3u ? status : 3u;
+        atomicAdd(wg_status[bucket], 1u);
+        if (accepted == 2u) {
+            atomicAdd(wg_status[4], 1u);
+        }
+        if (accepted == 1u) {
+            // One global atomic per workgroup instead of one per accepted ray.
+            local_slot = atomicAdd(wg_count, 1u);
+            emit = true;
+        }
+    }
+    barrier();
+    if (local_index == 0u) {
+        wg_base = atomicAdd(counter.value, wg_count);
+    }
+    barrier();
+    if (emit) {
+        uint slot = wg_base + local_slot;
+        GpuCompactRecord record;
+        record.escape_direction = escape_direction;
+        record.throughput = throughput;
+        record.ray_id = ray_id;
+        record.hit_count = hit_count;
+        record.first_hit_distance = first_hit_distance;
+        record.padding = 0u;
+        records.values[slot] = record;
+        uint base = slot * uniforms.face_stride;
+        for (uint i = 0u; i < hit_count; ++i) {
+            compact_faces.values[base + i] = faces[i];
+        }
+    }
+    if (local_index == 0u) {
+        for (uint i = 0u; i < 5u; ++i) {
+            if (wg_status[i] != 0u) {
+                atomicAdd(status_counters.values[i], wg_status[i]);
+            }
+        }
+    }
+}

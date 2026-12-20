@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<title>FlareNonGlazingMaterialsComponentIcon</title>
+<desc>金属灰与暖陶土色的实心样片叠放于共用下拉框上，表示非玻璃围护材质混合预设。</desc>
+<defs><clipPath id="bounds"><rect x="2" y="2" width="20" height="20"/></clipPath></defs>
+<g clip-path="url(#bounds)"><rect x="4" y="3.5" width="11" height="13" rx=".8" fill="#D2DADD" stroke="#4A5054" stroke-width="1.15"/>
+<rect x="6" y="5.7" width="11" height="11" rx=".8" fill="#ACBDAA" stroke="#4A5054" stroke-width="1.15"/>
+<rect x="8" y="8" width="11" height="9" rx=".8" fill="#C99176" stroke="#4A5054" stroke-width="1.15"/>
+<rect x="3" y="15.5" width="18" height="5.5" rx="1.1" fill="#F8FBFC" stroke="#4A5054" stroke-width="1.15"/>
+<path d="M5.5 18.25H12" fill="none" stroke="#A3AFB6" stroke-width="1.05" stroke-linecap="round"/>
+<path d="M15 17H20L17.5 20Z" fill="#EE805D"/></g>
+</svg>

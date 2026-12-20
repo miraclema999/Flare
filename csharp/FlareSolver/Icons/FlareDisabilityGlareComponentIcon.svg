@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<title>FlareDisabilityGlareComponentIcon</title>
+<desc>橙色入射光照向眼睛，瞳孔右半侧对比度降低，表示失能眩光的光幕效应。</desc>
+<defs><clipPath id="bounds"><rect x="2" y="2" width="20" height="20"/></clipPath></defs>
+<g clip-path="url(#bounds)">
+  <path d="M13 3.5 10.8 6.1M17.1 3.5 13.5 7.8M20.5 6.7 17.1 10.5" fill="none" stroke="#EE805D" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M3 15Q7.5 10.5 11.5 10.5Q16 10.5 20.5 15Q16 19.5 11.5 19.5Q7.5 19.5 3 15Z" fill="#F8FBFC" stroke="#4A5054" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="11.5" cy="15" r="3.1" fill="#B9D9E1"/>
+  <path d="M11.5 11.9A3.1 3.1 0 0 1 11.5 18.1Z" fill="#F3E5CB"/>
+  <circle cx="11.5" cy="15" r="1.45" fill="#4A5054"/>
+  <path d="M11.5 13.55A1.45 1.45 0 0 1 11.5 16.45Z" fill="#B4B2A7"/>
+  <circle cx="11.5" cy="15" r="3.1" fill="none" stroke="#4A5054" stroke-width="1.05"/>
+</g>
+</svg>

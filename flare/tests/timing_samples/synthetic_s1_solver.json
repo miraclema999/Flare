@@ -1,0 +1,347 @@
+{
+  "batch_rays": 500000,
+  "component": "solver",
+  "counts": {
+    "catalog_samples": 21900,
+    "coarse_rays": 1280,
+    "detectors": 20,
+    "events": 156600,
+    "meshes": 3,
+    "paths": 156600,
+    "plane_groups": 3,
+    "sequences": 7,
+    "source_faces": 480,
+    "target_native_calls": 1760,
+    "targets": 1752000,
+    "triangles": 960,
+    "work_units": 3080
+  },
+  "details": {
+    "cancel_check_seconds": 0.543852899978674,
+    "cancel_checks": 24982,
+    "coarse_trace.assemble_seconds": 5.13e-05,
+    "coarse_trace.buffer_seconds": 0.0001796,
+    "coarse_trace.decode": 0.0027250000000549335,
+    "coarse_trace.dispatch_seconds": 0.0001427,
+    "coarse_trace.native": 0.0015986999999313412,
+    "coarse_trace.pack": 1.929999984895403e-05,
+    "coarse_trace.readback_seconds": 0.0005931,
+    "coarse_trace.submit_count": 3,
+    "coarse_trace.submit_wait_seconds": 0.0002337,
+    "esc_poll_in_acceptance": 0.0,
+    "esc_poll_in_catalog": 0.11846569998601808,
+    "esc_poll_in_coarse_trace": 0.0002509999999347201,
+    "esc_poll_in_engine_init": 0.0,
+    "esc_poll_in_events": 0.0,
+    "esc_poll_in_inputs": 0.0,
+    "esc_poll_in_native_scene": 0.0,
+    "esc_poll_in_registry": 0.0,
+    "esc_poll_in_result": 0.0,
+    "esc_poll_in_scene_build": 0.0,
+    "esc_poll_in_scene_fingerprint": 0.0,
+    "native_scene.engine_create_seconds": 0.006212000000004991,
+    "native_scene.python_pack_seconds": 0.0030747999999221065,
+    "native_scene.rust_acceleration_seconds": 0.0046205,
+    "native_scene.rust_scene_upload_seconds": 0.0017674,
+    "process_working_set_delta_mb": 500.53515625,
+    "process_working_set_mb_after": 4356.76171875,
+    "target_call_seconds": 24.310102899999947,
+    "target_native.assemble_seconds": 0.011992399999999999,
+    "target_native.batches": 1760,
+    "target_native.buffer_seconds": 2.6688578000000036,
+    "target_native.dispatch_seconds": 0.3742964,
+    "target_native.face_group_seconds": 0.07135599999901387,
+    "target_native.face_pairs_seconds": 0.07430009999757203,
+    "target_native.pack_targets_seconds": 1.0224180999964574,
+    "target_native.readback_seconds": 0.8082091000000005,
+    "target_native.submit_count": 12320,
+    "target_native.submit_wait_seconds": 1.7935166000000025,
+    "target_streaming_seconds": 24.310088599999972
+  },
+  "events": [
+    [
+      "start",
+      "inputs",
+      7.709999999860884e-05
+    ],
+    [
+      "stop",
+      "inputs",
+      7.709999999860884e-05,
+      0.0005036999998537794
+    ],
+    [
+      "add",
+      "inputs",
+      0.0004265999998551706,
+      0.0005059000000073866
+    ],
+    [
+      "start",
+      "scene_fingerprint",
+      0.00050809999993362
+    ],
+    [
+      "stop",
+      "scene_fingerprint",
+      0.00050809999993362,
+      0.006815700000061042
+    ],
+    [
+      "add",
+      "scene_fingerprint",
+      0.006307600000127422,
+      0.0068189999999503925
+    ],
+    [
+      "start",
+      "scene_build",
+      0.006821499999887237
+    ],
+    [
+      "stop",
+      "scene_build",
+      0.006821499999887237,
+      0.04850009999995564
+    ],
+    [
+      "add",
+      "scene_build",
+      0.0416786000000684,
+      0.04850439999995615
+    ],
+    [
+      "start",
+      "catalog",
+      0.048514899999872796
+    ],
+    [
+      "stop",
+      "catalog",
+      0.048514899999872796,
+      0.5726717999998527
+    ],
+    [
+      "add",
+      "catalog",
+      0.5241568999999799,
+      0.5726755999999114
+    ],
+    [
+      "start",
+      "registry",
+      0.5726939999999558
+    ],
+    [
+      "stop",
+      "registry",
+      0.5726939999999558,
+      0.6084217000000081
+    ],
+    [
+      "add",
+      "registry",
+      0.03572770000005221,
+      0.6084255999999186
+    ],
+    [
+      "start",
+      "engine_init",
+      0.6084390999999414
+    ],
+    [
+      "stop",
+      "engine_init",
+      0.6084390999999414,
+      0.7609250999998949
+    ],
+    [
+      "add",
+      "engine_init",
+      0.1524859999999535,
+      0.7609333000000333
+    ],
+    [
+      "start",
+      "coarse_trace",
+      0.7609408000000712
+    ],
+    [
+      "stop",
+      "coarse_trace",
+      0.7609408000000712,
+      0.7751541000000088
+    ],
+    [
+      "add",
+      "coarse_trace",
+      0.01421329999993759,
+      0.7751564000000144
+    ],
+    [
+      "add",
+      "native_scene",
+      0.009286799999927098,
+      0.7751716000000215
+    ],
+    [
+      "relocate",
+      "coarse_trace",
+      "native_scene",
+      0.009286799999927098
+    ],
+    [
+      "start",
+      "native_scene",
+      0.775175900000022
+    ],
+    [
+      "stop",
+      "native_scene",
+      0.775175900000022,
+      0.7751783999999589
+    ],
+    [
+      "add",
+      "native_scene",
+      2.499999936844688e-06,
+      0.77517940000007
+    ],
+    [
+      "add",
+      "target_generate",
+      15.777626099998088,
+      25.085411900000054
+    ],
+    [
+      "add",
+      "target_overhead",
+      0.47779079999395435,
+      25.085413199999948
+    ],
+    [
+      "add",
+      "target_pack",
+      1.0937740999954713,
+      25.08541429999991
+    ],
+    [
+      "add",
+      "target_native",
+      5.528517400001192,
+      25.085415000000012
+    ],
+    [
+      "add",
+      "target_decode",
+      0.8567718999938734,
+      25.085415600000033
+    ],
+    [
+      "add",
+      "target_collect",
+      0.4889268999934302,
+      25.085416200000054
+    ],
+    [
+      "add",
+      "target_trace_other",
+      0.07269340000561897,
+      25.085416899999927
+    ],
+    [
+      "start",
+      "acceptance",
+      25.085425199999918
+    ],
+    [
+      "stop",
+      "acceptance",
+      25.085425199999918,
+      26.674445399999968
+    ],
+    [
+      "add",
+      "acceptance",
+      1.58902020000005,
+      26.67445479999992
+    ],
+    [
+      "start",
+      "events",
+      26.67447549999997
+    ],
+    [
+      "stop",
+      "events",
+      26.67447549999997,
+      27.685911099999885
+    ],
+    [
+      "add",
+      "events",
+      1.0114355999999134,
+      27.685914799999864
+    ],
+    [
+      "start",
+      "result",
+      27.685918899999933
+    ],
+    [
+      "stop",
+      "result",
+      27.685918899999933,
+      27.687832699999944
+    ],
+    [
+      "add",
+      "result",
+      0.0019138000000111788,
+      27.687836599999855
+    ]
+  ],
+  "flags": {
+    "backend": "gpu",
+    "catalog_cache_hit": false,
+    "coarse_cache_hit": false,
+    "cold_build": true,
+    "native_scene_cache_hit": false,
+    "scene_cache_hit": false,
+    "target_cache_hit": false
+  },
+  "max_bounces": 3,
+  "model_tolerance": 0.01,
+  "overlaps": 0,
+  "run_id": "FLR-63db587942dcba81e595163e",
+  "samples_per_point": 64,
+  "schema": "flare-timing-1",
+  "seed": 0,
+  "stages": {
+    "acceptance": 1.58902020000005,
+    "catalog": 0.5241568999999799,
+    "coarse_trace": 0.004926500000010492,
+    "engine_init": 0.1524859999999535,
+    "events": 1.0114355999999134,
+    "inputs": 0.0004265999998551706,
+    "native_scene": 0.009289299999863943,
+    "registry": 0.03572770000005221,
+    "result": 0.0019138000000111788,
+    "scene_build": 0.0416786000000684,
+    "scene_fingerprint": 0.006307600000127422,
+    "target_collect": 0.4889268999934302,
+    "target_decode": 0.8567718999938734,
+    "target_generate": 15.777626099998088,
+    "target_native": 5.528517400001192,
+    "target_overhead": 0.47779079999395435,
+    "target_pack": 1.0937740999954713,
+    "target_trace_other": 0.07269340000561897
+  },
+  "tag": "synthetic",
+  "time_block": 1024,
+  "time_step_minutes": 1.0,
+  "unattributed_seconds": 0.014490300018451308,
+  "version": "0.5.0",
+  "wall_seconds": 27.687958999999864,
+  "written": "2026-11-24T21:06:47.654525"
+}

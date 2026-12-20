@@ -1,0 +1,9 @@
+group_id,group_code,group_name,receptor_domain,receptor_type,group_detector_count
+0,P1_1A,residential_1A_north,FACADE_WINDOW,WINDOW,88
+1,P1_1B,residential_1B_west,FACADE_WINDOW,WINDOW,140
+2,P1_1C,residential_1C_north,FACADE_WINDOW,WINDOW,234
+3,P1_EW_W,east_west_road_westbound,DRIVER_ROAD,ROAD_FLAT,101
+4,P1_EW_E,east_west_road_eastbound,DRIVER_ROAD,ROAD_FLAT,101
+5,P1_NS_S,north_south_road_southbound,DRIVER_ROAD,ROAD_FLAT,101
+6,P1_NS_N,north_south_road_northbound,DRIVER_ROAD,ROAD_FLAT,101
+7,P1_SLOPE,sloped_road,DRIVER_ROAD,ROAD_SLOPE,41

@@ -1,0 +1,219 @@
+#version 460
+#ifdef ROUGH_SUBGROUP_BALLOT
+#extension GL_KHR_shader_subgroup_ballot : enable
+#extension GL_KHR_shader_subgroup_basic : enable
+#endif
+#extension GL_GOOGLE_include_directive : require
+#include "rough_common.glsl"
+
+// Pass C (10_02 §3.3): for every (detector, instant) walk the visible & sunlit
+// triangles, evaluate the 19-point Vogel kernel, and reduce them into the four
+// CIE 146 linear moments plus reflected irradiance and an independent
+// Holladay/Hassall moment. Only the summaries leave the GPU: one 32 B record per cell_active (detector, instant), never per triangle.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(push_constant, scalar) uniform Uniforms {
+    uint detector_count;
+    uint detector_offset;
+    uint chunk_detectors;
+    uint tri_count;
+    uint tri_words;
+    uint time_offset;
+    uint chunk_times;
+    uint capacity;
+    uint face_count;
+    float sun_radius;
+    float min_irradiance;
+    float min_lv;
+    float epsilon;
+    uint padding[3];
+} uniforms;
+layout(set=0,binding=0,scalar) readonly buffer Detectors { RoughDetector values[]; } detectors;
+layout(set=0,binding=1,scalar) readonly buffer Tris { RoughTri values[]; } tris;
+layout(set=0,binding=2,scalar) readonly buffer Mats { RoughMat values[]; } mats;
+layout(set=0,binding=3,scalar) readonly buffer Visibility { uint values[]; } visibility;
+layout(set=0,binding=4,scalar) readonly buffer SunBits { uint values[]; } sun_bits;
+layout(set=0,binding=5,scalar) readonly buffer Suns { RoughSun values[]; } suns;
+layout(set=0,binding=6,scalar) writeonly buffer Moments { RoughMoment values[]; } moments;
+layout(set=0,binding=7,scalar) buffer Counter { uint value; } counter;
+layout(set=0,binding=8,scalar) buffer FaceSeverity { uint values[]; } face_severity;
+layout(set=0,binding=9,scalar) buffer PeakIrradiance { uint values[]; } peak_irradiance;
+
+// 1.0.1 OPT-3: one workgroup owns 8 detectors x 8 instants and stages the
+// two bitmaps in shared memory, so every 8x8 tile reads each word from global
+// memory once instead of 64 times. The row stride is padded by one word to
+// avoid 8-way bank conflicts. The host clamps tri_tile to 4096 (128 words).
+const uint SHARED_WORDS = 128u;
+shared uint sh_vis[8][SHARED_WORDS + 1u];
+shared uint sh_sun[8][SHARED_WORDS + 1u];
+
+void main() {
+    uint lx = gl_LocalInvocationID.x;
+    uint ly = gl_LocalInvocationID.y;
+    uint group_x = gl_WorkGroupID.x;
+    uint group_y = gl_WorkGroupID.y;
+    uint detector_base = uniforms.detector_offset + group_x * 8u;
+    uint time_base = uniforms.time_offset + group_y * 8u;
+    uint local_detectors = min(8u, uniforms.chunk_detectors - group_x * 8u);
+    uint local_times = min(8u, uniforms.chunk_times - group_y * 8u);
+    uint tri_words = uniforms.tri_words;
+
+    // Cooperative shared-memory load; every thread participates in the barrier.
+    if (tri_words > 0u && tri_words <= SHARED_WORDS) {
+        for (uint i = gl_LocalInvocationIndex; i < 8u * tri_words; i += 64u) {
+            uint row = i / tri_words;
+            uint word = i - row * tri_words;
+            uint detector_index = detector_base + row;
+            sh_vis[row][word] =
+                (row < local_detectors && detector_index < uniforms.detector_count)
+                ? visibility.values[detector_index * tri_words + word] : 0u;
+            sh_sun[row][word] = (row < local_times)
+                ? sun_bits.values[(time_base + row) * tri_words + word] : 0u;
+        }
+    }
+    barrier();
+
+    uint detector = detector_base + lx;
+    uint time = time_base + ly;
+    bool cell_active = tri_words > 0u && tri_words <= SHARED_WORDS
+        && lx < local_detectors && ly < local_times
+        && detector < uniforms.detector_count
+        && uniforms.tri_count != 0u;
+
+    vec4 accumulators = vec4(0.0);
+    float irradiance = 0.0;
+    float holladay = 0.0;
+    uint face_count = max(uniforms.face_count, 1u);
+
+    if (cell_active) {
+        RoughDetector det = detectors.values[detector];
+        if (det.padding != 0u) {
+            RoughSun sun = suns.values[time];
+            vec3 sun_direction = normalize(sun.direction);
+            vec3 eye = normalize(det.eye);
+
+            for (uint word = 0u; word < tri_words; ++word) {
+                uint mask = sh_vis[lx][word] & sh_sun[ly][word];
+                while (mask != 0u) {
+                    uint bit = findLSB(mask);
+                    mask &= mask - 1u;
+                    uint triangle = word * 32u + bit;
+                    if (triangle >= uniforms.tri_count) {
+                        continue;
+                    }
+                    RoughTri tri = tris.values[triangle];
+                    vec3 delta = tri.centroid_area.xyz - det.position;
+                    float distance = length(delta);
+                    if (distance <= uniforms.epsilon * 2.0) {
+                        continue;
+                    }
+                    vec3 v = delta / distance;
+                    vec3 normal = normalize(tri.normal);
+                    float facing = dot(normal, v);
+                    if (abs(facing) <= 1.0e-6) {
+                        continue;
+                    }
+                    vec3 n = facing < 0.0 ? normal : -normal;
+                    float cosine_v = abs(facing);
+                    float cosine_s = dot(n, sun_direction);
+                    if (cosine_s <= 1.0e-6) {
+                        continue;
+                    }
+                    vec3 t = tri.tangent;
+                    vec3 b = facing < 0.0 ? tri.bitangent : -tri.bitangent;
+                    RoughMat mat = mats.values[tri.material];
+                    vec4 params = mat.params0;
+                    // 1.0.1 OPT-1: 1 / 7 / 19 samples from params1.y.
+                    float lambda_v = rough_lambda(v, t, b, n, params.y, params.z);
+                    float f_bar;
+                    float samples = mat.params1.y;
+                    if (samples < 1.5) {
+                        f_bar = rough_brdf_precomputed(
+                            -v, sun_direction, n, t, b, params, cosine_v, lambda_v)
+                            * cosine_s;
+                    } else if (samples < 8.5) {
+                        f_bar = rough_vogel_mean7(
+                            -v, sun_direction, n, t, b, params, uniforms.sun_radius);
+                    } else {
+                        f_bar = rough_vogel_mean(
+                            -v, sun_direction, n, t, b, params, uniforms.sun_radius);
+                    }
+                    if (!(f_bar > 0.0)) {
+                        continue;
+                    }
+                    float omega = tri.centroid_area.w * cosine_v
+                        / max(distance * distance, 1.0e-6);
+                    omega = min(omega, 2.0 * ROUGH_PI);
+                    float cosine_eye = dot(eye, v);
+                    float theta_degrees = degrees(acos(clamp(cosine_eye, -1.0, 1.0)));
+                    irradiance += f_bar * sun.dni_w_m2 * omega;
+                    if (cosine_eye > 0.0 && theta_degrees < 100.0) {
+                        vec4 weights = rough_cie_weights(theta_degrees);
+                        vec4 contribution =
+                            (f_bar * sun.dni_lux * omega * cosine_eye) * weights;
+                        accumulators += contribution;
+                        if (theta_degrees >= 1.5 && theta_degrees <= 60.0) {
+                            holladay += (f_bar * sun.dni_lux * omega * cosine_eye)
+                                * 10.0 / (theta_degrees * theta_degrees);
+                        }
+                        float lv_tri = rough_lv_from_moments(contribution, 60.0, 0.5);
+                        uint code = rough_severity_code(lv_tri);
+                        if (code > 0u) {
+                            atomicMax(
+                                face_severity.values[detector * face_count + tri.face], code);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    float lv_reference = rough_lv_from_moments(accumulators, 60.0, 0.5);
+    // 1.0.1: exact per-detector irradiance peak, independent of the sparse
+    // moment rows (positive f32 bits are monotonic, so atomicMax is exact).
+    if (irradiance > 0.0) {
+        atomicMax(peak_irradiance.values[detector - uniforms.detector_offset],
+                  floatBitsToUint(irradiance));
+    }
+    // The sparse store now only keeps rows at or above the Lv threshold; the
+    // irradiance-only rows were nearly every cell and dominated memory/readback.
+    // `cell_active` is part of the test: a thread outside this dispatch's
+    // detector/time window has zero accumulators, and with a diagnostic
+    // FLARE_ROUGH_MIN_LV=0 it would otherwise emit a row for a detector index
+    // that belongs to no chunk.
+    bool should_emit = cell_active && lv_reference >= uniforms.min_lv;
+    RoughMoment record;
+    record.slot = uvec2(detector, time);
+    record.moments = accumulators;
+    record.irradiance_pad = vec2(irradiance, holladay);
+
+#ifdef ROUGH_SUBGROUP_BALLOT
+    // 1.0.1 OPT-2: one atomicAdd per subgroup instead of one per emitted cell.
+    // All threads participate in the ballot; only emitters write a record.
+    uvec4 ballot = subgroupBallot(should_emit);
+    uint total = subgroupBallotBitCount(ballot);
+    uint base = 0u;
+    if (subgroupElect()) {
+        base = atomicAdd(counter.value, total);
+    }
+    base = subgroupBroadcastFirst(base);
+    if (should_emit) {
+        uint dst = base + subgroupBallotExclusiveBitCount(ballot);
+        if (dst < uniforms.capacity) {
+            moments.values[dst] = record;
+        } else {
+            // Overflow marker: the host grows the pool and reruns this chunk.
+            atomicMax(counter.value, uniforms.capacity + 1u);
+        }
+    }
+#else
+    if (should_emit) {
+        uint slot = atomicAdd(counter.value, 1u);
+        if (slot < uniforms.capacity) {
+            moments.values[slot] = record;
+        } else {
+            atomicMax(counter.value, uniforms.capacity + 1u);
+        }
+    }
+#endif
+}

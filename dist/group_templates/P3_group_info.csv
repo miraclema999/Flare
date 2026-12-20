@@ -1,0 +1,5 @@
+group_id,group_code,group_name,receptor_domain,receptor_type,group_detector_count
+0,P3_3A,residential_3A_north,FACADE_WINDOW,WINDOW,338
+1,P3_3B,residential_3B_north,FACADE_WINDOW,WINDOW,338
+2,P3_EW_W,podium_road_westbound,DRIVER_ROAD,ROAD_FLAT,101
+3,P3_EW_E,podium_road_eastbound,DRIVER_ROAD,ROAD_FLAT,101

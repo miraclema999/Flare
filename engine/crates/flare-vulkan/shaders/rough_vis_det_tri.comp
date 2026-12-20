@@ -1,0 +1,62 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+#include "rough_common.glsl"
+
+// Pass A (10_02 §3.1): static detector-to-rough-triangle visibility bitmap.
+// One ray per (detector, rough triangle); a ray that reaches the centroid
+// without hitting anything sets the bit. `tMax = dist - 2 * epsilon` means the
+// target triangle can never shadow itself.
+
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Uniforms {
+    uint detector_count;
+    uint tri_count;
+    uint tri_words;
+    float epsilon;
+    uint padding[4];
+} uniforms;
+layout(set=0,binding=0,scalar) readonly buffer Detectors { RoughDetector values[]; } detectors;
+layout(set=0,binding=1,scalar) readonly buffer Tris { RoughTri values[]; } tris;
+layout(set=0,binding=2,scalar) buffer Visibility { uint values[]; } visibility;
+layout(set=0,binding=3) uniform accelerationStructureEXT scene_as;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    uint total = uniforms.detector_count * uniforms.tri_count;
+    if (index >= total || uniforms.tri_count == 0u) {
+        return;
+    }
+    uint detector = index / uniforms.tri_count;
+    uint triangle = index - detector * uniforms.tri_count;
+    RoughDetector det = detectors.values[detector];
+    RoughTri tri = tris.values[triangle];
+    vec3 center = tri.centroid_area.xyz;
+    vec3 delta = center - det.position;
+    float distance = length(delta);
+    if (distance <= uniforms.epsilon * 2.0) {
+        return;
+    }
+    vec3 direction = delta / distance;
+    if (dot(direction, det.axis) < 0.0) {
+        return;
+    }
+    vec3 start = det.position + direction * uniforms.epsilon;
+    // The endpoint must stay clear of the target triangle's own plane by more
+    // than the f32 reconstruction error of `start + direction * tMax`; 2*eps
+    // (4 um) is below that error at 50 m, so an arbitrary subset of centroids
+    // self-occluded. A relative 1e-5 margin is still sub-millimetre at typical
+    // detector distances.
+    float margin = max(uniforms.epsilon * 2.0, distance * 1.0e-5);
+    rayQueryEXT query;
+    rayQueryInitializeEXT(
+        query, scene_as, gl_RayFlagsOpaqueEXT, 0xFFu,
+        start, 0.0, direction, distance - 2.0 * margin);
+    while (rayQueryProceedEXT(query)) {}
+    if (rayQueryGetIntersectionTypeEXT(query, true)
+            == gl_RayQueryCommittedIntersectionNoneEXT) {
+        uint word = triangle >> 5;
+        uint bit = triangle & 31u;
+        atomicOr(visibility.values[detector * uniforms.tri_words + word], 1u << bit);
+    }
+}

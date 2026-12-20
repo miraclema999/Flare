@@ -1,0 +1,9 @@
+[package]
+name = "flare-pipeline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+flare-core.workspace = true
+flare-vulkan = { path = "../flare-vulkan" }

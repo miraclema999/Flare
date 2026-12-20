@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Flare Sky Disc Viewer: screen card with a disc and a colour matrix. -->
+  <rect x="17" y="35" width="222" height="186" rx="27" fill="#FFFFFF" stroke="#4A5058" stroke-width="13"/>
+  <path d="M17 49 A14 14 0 0 1 31 35 H225 A14 14 0 0 1 239 49 V66 H17 Z" fill="#E2E5E8" stroke="#4A5058" stroke-width="13"/>
+  <circle cx="89" cy="150" r="54" fill="#E8F5FB"/>
+  <path d="M 89 150 L 89 96 A 54 54 0 0 1 141 135 Z" fill="#E8734A"/>
+  <circle cx="89" cy="150" r="54" fill="none" stroke="#4A5058" stroke-width="11"/>
+  <circle cx="89" cy="150" r="8" fill="#4A5058"/>
+  <rect x="159" y="103" width="15" height="15" rx="3" fill="#E1CC4E"/>
+  <rect x="176" y="103" width="15" height="15" rx="3" fill="#E1CC4E"/>
+  <rect x="193" y="103" width="15" height="15" rx="3" fill="#E1CC4E"/>
+  <rect x="210" y="103" width="15" height="15" rx="3" fill="#E1CC4E"/>
+  <rect x="159" y="120" width="15" height="15" rx="3" fill="#71E6A2"/>
+  <rect x="176" y="120" width="15" height="15" rx="3" fill="#71E6A2"/>
+  <rect x="193" y="120" width="15" height="15" rx="3" fill="#71E6A2"/>
+  <rect x="210" y="120" width="15" height="15" rx="3" fill="#71E6A2"/>
+  <rect x="159" y="137" width="15" height="15" rx="3" fill="#24E2FF"/>
+  <rect x="176" y="137" width="15" height="15" rx="3" fill="#24E2FF"/>
+  <rect x="193" y="137" width="15" height="15" rx="3" fill="#24E2FF"/>
+  <rect x="210" y="137" width="15" height="15" rx="3" fill="#24E2FF"/>
+</svg>

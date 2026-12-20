@@ -1,0 +1,6 @@
+group_id,group_code,group_name,receptor_domain,receptor_type,group_detector_count
+0,P2_2A,residential_2A_north,FACADE_WINDOW,WINDOW,120
+1,P2_2B,residential_2B_north,FACADE_WINDOW,WINDOW,216
+2,P2_PLAZA,caustic_plaza,STATIONARY_PLAZA,PLAZA,272
+3,P2_NS_N,north_south_axis_northbound,DRIVER_ROAD,ROAD_FLAT,43
+4,P2_NS_S,north_south_axis_southbound,DRIVER_ROAD,ROAD_FLAT,43

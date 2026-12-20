@@ -1,0 +1,211 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_scalar_block_layout : require
+
+// Scheme C2 Stage 1: group-level reverse culling from the actual solar
+// direction catalog.
+//
+// Each invocation tests one (detector, sequence, time-block) triple against
+// the first reflection group's true 3D AABB. A block is a contiguous run of at
+// most 64 times from one sky-grid row's CSR slice; because the CSR groups each
+// sample into exactly one sky cell, the blocks partition the whole catalog
+// with no duplicate times. The block's reflected-direction component interval
+// is precomputed per sequence in the host and conservatively padded.
+//
+// This path is only selected for merged first groups, fine_mode != 0 and an
+// identity SceneData triangle_faces map; everything else keeps the legacy
+// per-triangle worklist. Stage 2 still traces the real BVH first hit and
+// re-applies the original Moller qualification on the actual hit triangle.
+
+layout(local_size_x = 64) in;
+
+layout(push_constant, scalar) uniform Uniforms {
+    uint detector_count;
+    uint sequence_count;
+    uint azimuth_cells;
+    uint altitude_cells;
+    uint item_cap;
+    uint times_cap;
+    float bary_epsilon;
+    uint diagnostic;
+    float near_zero;
+    float denom_epsilon;
+    uint pair_times_budget;
+    uint block_count;
+    float c2_margin;
+    uint sequence_start;
+    uint triangle_start;
+    uint triangle_limit;
+    uint rect_mode;
+    uint fine_mode;
+    float fine_ratio;
+    float solar_disk_radians;
+    uint time_start;
+    uint time_end;
+} uniforms;
+
+// 2 vec4 per detector: (position, max_distance), (axis, 0).
+layout(set=0,binding=0,scalar) readonly buffer Detectors { vec4 values[]; } detectors;
+// 2 vec4 per group: AABB min, AABB max.
+layout(set=0,binding=1,scalar) readonly buffer GroupBounds { vec4 values[]; } group_bounds;
+// 2 vec4 per group: representative point, unit normal.
+layout(set=0,binding=2,scalar) readonly buffer GroupPlanes { vec4 values[]; } group_planes;
+// uvec4 per sequence: (steps_offset, length, first_group, 0).
+layout(set=0,binding=3,scalar) readonly buffer SequenceMeta { uvec4 values[]; } sequence_meta;
+// vec4 per step: (normal.xyz, uintBitsToFloat(group_id)).
+layout(set=0,binding=4,scalar) readonly buffer SequenceSteps { vec4 values[]; } sequence_steps;
+// CSR: group -> triangle indices (unused by C2, kept for descriptor parity).
+layout(set=0,binding=5,scalar) readonly buffer GroupTriangleOffsets { uint values[]; } group_triangle_offsets;
+layout(set=0,binding=6,scalar) readonly buffer GroupTriangleIndices { uint values[]; } group_triangle_indices;
+// 3 vec4 per triangle: a, b, c (unused by C2).
+layout(set=0,binding=7,scalar) readonly buffer Triangles { vec4 values[]; } triangles;
+// Sky grid CSR (unused by C2 Stage 1).
+layout(set=0,binding=8,scalar) readonly buffer SkyOffsets { uint values[]; } sky_offsets;
+layout(set=0,binding=9,scalar) readonly buffer SkyTimes { uint values[]; } sky_times;
+// vec4 per instant: (direction.xyz, dni_lux) (unused by C2 Stage 1).
+layout(set=0,binding=10,scalar) readonly buffer SunDirs { vec4 values[]; } sun_dirs;
+// uvec4 per item: (detector_local, sequence | C2_FLAG, time_count, time_start).
+layout(set=0,binding=11,scalar) buffer Worklist { uvec4 values[]; } worklist;
+// values[0] = (item_count, item_overflow, out_count, out_overflow);
+// values[1] = the indirect dispatch command;
+// values[2] = (times_count, times_overflow, trace_candidates, ray_queries);
+// values[3..4] diagnostics; values[5] = (item_attempts, time_attempts, ...).
+layout(set=0,binding=12,scalar) buffer Control { uvec4 values[8]; } control;
+// Unused debug rect buffer (descriptor parity with the legacy worklist).
+layout(set=0,binding=13,scalar) writeonly buffer DebugRects { uvec4 values[]; } debug_rects;
+// uvec2 per time block: (time_start, time_count).
+layout(set=0,binding=14,scalar) readonly buffer C2Blocks { uvec2 values[]; } c2_blocks;
+// 2 vec4 per (sequence, block): (min_xyz, 0), (max_xyz, 0), already padded.
+layout(set=0,binding=15,scalar) readonly buffer C2BlockBounds { vec4 values[]; } c2_block_bounds;
+
+const uint MAX_STEPS = 8u;
+const uint C2_FLAG = 0x80000000u;
+
+// Attempt counters use plain atomicAdd; each C2 invocation emits at most one
+// block, so the flags are written via atomicExchange and never read back
+// non-atomically in this shader.
+void record_item_attempt() {
+    uint old = atomicAdd(control.values[5].x, 1u);
+    if (old == 0xFFFFFFFFu) {
+        atomicAdd(control.values[6].z, 1u);
+    }
+}
+
+void record_time_attempt(uint count) {
+    if (count == 0u) {
+        return;
+    }
+    uint old = atomicAdd(control.values[5].y, count);
+    if (old > 0xFFFFFFFFu - count) {
+        atomicAdd(control.values[6].w, 1u);
+    }
+}
+
+#include "c2_interval.glsl"
+
+void main() {
+    uint thread = gl_GlobalInvocationID.x;
+    uint block_count = uniforms.block_count;
+    if (block_count == 0u || uniforms.sequence_count == 0u
+            || uniforms.detector_count == 0u) {
+        return;
+    }
+    uint pair_count = uniforms.detector_count * uniforms.sequence_count;
+    uint total_threads = pair_count * block_count;
+    if (thread >= total_threads) {
+        return;
+    }
+    uint local_block = thread % block_count;
+    uint pair = thread / block_count;
+    uint local_detector = pair / uniforms.sequence_count;
+    uint local_sequence =
+        uniforms.sequence_start + pair % uniforms.sequence_count;
+
+    uvec4 meta = sequence_meta.values[local_sequence];
+    uint step_count = meta.y;
+    uint first_group = meta.z;
+    if (step_count == 0u || step_count > MAX_STEPS) {
+        return;
+    }
+
+    vec4 detector = detectors.values[local_detector * 2u];
+    vec3 origin = detector.xyz;
+    vec3 axis = detectors.values[local_detector * 2u + 1u].xyz;
+    vec4 bounds_min = group_bounds.values[first_group * 2u];
+    vec4 bounds_max = group_bounds.values[first_group * 2u + 1u];
+    vec3 plane_point = group_planes.values[first_group * 2u].xyz;
+    vec3 plane_normal = group_planes.values[first_group * 2u + 1u].xyz;
+
+    float signed_distance = dot(plane_point - origin, plane_normal);
+    // Near-coplanar skip: the tracer requires t = signed_distance /
+    // denominator > epsilon with |denominator| > denom_epsilon, so a detector
+    // whose |signed_distance| <= epsilon * denom_epsilon can never be
+    // accepted. Skipping it also avoids the degenerate full-sky triangle_rect
+    // fallback for a detector sitting numerically on the glass plane.
+    if (signed_distance == 0.0
+            || abs(signed_distance) <= uniforms.near_zero * uniforms.denom_epsilon) {
+        if (uniforms.diagnostic != 0u) atomicAdd(control.values[3].y, 1u);
+        return;
+    }
+
+    bool any_front = bounds_min.x > bounds_max.x;
+    for (uint corner = 0u; corner < 8u; ++corner) {
+        if (any_front) {
+            break;
+        }
+        vec3 point = vec3(
+            ((corner & 1u) != 0u) ? bounds_max.x : bounds_min.x,
+            ((corner & 2u) != 0u) ? bounds_max.y : bounds_min.y,
+            ((corner & 4u) != 0u) ? bounds_max.z : bounds_min.z);
+        if (dot(point - origin, axis) >= -1.0e-4) {
+            any_front = true;
+        }
+    }
+    if (!any_front) {
+        if (uniforms.diagnostic != 0u) atomicAdd(control.values[3].z, 1u);
+        return;
+    }
+    if (uniforms.diagnostic != 0u) atomicAdd(control.values[4].w, 1u);
+
+    uvec2 block = c2_blocks.values[local_block];
+    uint block_start = block.x;
+    uint block_count_time = block.y;
+    if (block_count_time == 0u || block_count_time > 64u) {
+        return;
+    }
+    uint time_start = max(block_start, uniforms.time_start);
+    uint time_end = min(block_start + block_count_time, uniforms.time_end);
+    if (time_start >= time_end) {
+        return;
+    }
+    uint time_count = time_end - time_start;
+    uint bounds_index = (local_sequence * block_count + local_block) * 2u;
+    vec4 min_pack = c2_block_bounds.values[bounds_index];
+    vec4 max_pack = c2_block_bounds.values[bounds_index + 1u];
+    if (!block_may_hit(origin, bounds_min.xyz, bounds_max.xyz,
+                       min_pack.xyz, max_pack.xyz)) {
+        return;
+    }
+
+    record_item_attempt();
+    uint slot = atomicAdd(control.values[0].x, 1u);
+    if (slot >= uniforms.item_cap) {
+        atomicExchange(control.values[0].y, 1u);
+        return;
+    }
+    record_time_attempt(time_count);
+    if (uniforms.times_cap < time_count) {
+        atomicExchange(control.values[2].y, 1u);
+        return;
+    }
+    uint time_slot = atomicAdd(control.values[2].x, time_count);
+    if (time_slot > uniforms.times_cap - time_count) {
+        atomicExchange(control.values[2].y, 1u);
+        return;
+    }
+    worklist.values[slot] = uvec4(
+        local_detector,
+        local_sequence | C2_FLAG,
+        time_count,
+        time_start);
+}

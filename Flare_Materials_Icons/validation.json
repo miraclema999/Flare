@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "shared_dropdown_native_pixels_identical": true,
+  "files": [
+    {
+      "file": "png_24/FlareGGXMaterialsComponentIcon.png",
+      "width": 24,
+      "height": 24,
+      "channels": 4,
+      "bit_depth": 8,
+      "margin_px": 2,
+      "max_margin_alpha": 0,
+      "alpha_bbox": [
+        2,
+        2,
+        21,
+        21
+      ],
+      "sha256": "951deefb983fc06683f24307c561b56c0dec661d0095735b28132549ef7752eb"
+    },
+    {
+      "file": "png_24/FlareGlazingMaterialsComponentIcon.png",
+      "width": 24,
+      "height": 24,
+      "channels": 4,
+      "bit_depth": 8,
+      "margin_px": 2,
+      "max_margin_alpha": 0,
+      "alpha_bbox": [
+        2,
+        2,
+        21,
+        21
+      ],
+      "sha256": "62c1f23db2c4524d9260a78863f218a291a15139063f009f0ba2523378b921b0"
+    },
+    {
+      "file": "png_24/FlareNonGlazingMaterialsComponentIcon.png",
+      "width": 24,
+      "height": 24,
+      "channels": 4,
+      "bit_depth": 8,
+      "margin_px": 2,
+      "max_margin_alpha": 0,
+      "alpha_bbox": [
+        2,
+        2,
+        21,
+        21
+      ],
+      "sha256": "998887ba305140a1fc5587cc1f15634099852ec11f17d3feb7fbab57aad2741c"
+    }
+  ]
+}

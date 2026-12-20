@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>FlareSkyDiscTests</AssemblyName>
+    <RootNamespace>FlareSolver</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../FlareSolver/SolarSkyColor.cs" Link="SolarSkyColor.cs" />
+    <Compile Include="../FlareSolver/SolarSkyMath.cs" Link="SolarSkyMath.cs" />
+    <Compile Include="../FlareSolver/SolarSkyGeometry.cs" Link="SolarSkyGeometry.cs" />
+    <Compile Include="../FlareSolver/SolarSkyResult.cs" Link="SolarSkyResult.cs" />
+    <Compile Include="../FlareSolver/SolarSkyRayRegions.cs" Link="SolarSkyRayRegions.cs" />
+    <Reference Include="RhinoCommon">
+      <HintPath>C:\Program Files\Rhino 8\System\RhinoCommon.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

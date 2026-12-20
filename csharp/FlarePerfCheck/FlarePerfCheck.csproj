@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>FlarePerfCheck</AssemblyName>
+    <RootNamespace>FlareSolver</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../FlareSolver/FlareInterop.cs" Link="FlareInterop.cs" />
+    <Compile Include="../FlareSolver/ScenePacker.cs" Link="ScenePacker.cs" />
+    <Compile Include="../FlareSolver/FlareGroupMinutes.cs" Link="FlareGroupMinutes.cs" />
+    <Compile Include="../FlareSolver/FlareResultStore.cs" Link="FlareResultStore.cs" />
+    <Compile Include="../FlareSolver/FlareDiagnostics.cs" Link="FlareDiagnostics.cs" />
+    <Compile Include="../FlareSolver/FlarePublicReaders.cs" Link="FlarePublicReaders.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="RhinoCommon">
+      <HintPath>C:\Program Files\Rhino 8\System\RhinoCommon.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

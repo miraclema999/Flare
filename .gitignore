@@ -1,0 +1,63 @@
+# Local/private working material
+.zcode/
+.tmp/
+.runs/
+.downloads/
+.toolchain/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.backup/
+.bench/
+Gemini沟通/
+TESTFolder/
+/Template.gh
+/TemplateOPPO.gh
+*.log
+*.tmp
+*.bak
+*~
+*.zip
+
+# Rust / .NET / IDE outputs
+target/
+engine/target*/
+**/target/
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Native and managed build products
+*.dll
+*.exe
+*.pdb
+*.lib
+*.exp
+*.so
+*.dylib
+*.pyd
+*.spv
+*.gha
+*.yak
+*.whl
+
+# Grasshopper user objects: keep the three material presets used by build-yak.ps1
+*.ghuser
+!dist/user_objects/
+!dist/user_objects/*.ghuser
+
+# Distribution binaries: keep docs/build inputs only
+dist/*
+!dist/README.md
+!dist/THIRD_PARTY_NOTICES.md
+!dist/Foton-MIT.txt
+!dist/group_templates/
+!dist/group_templates/**
+!dist/user_objects/
+!dist/user_objects/**

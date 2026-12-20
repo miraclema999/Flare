@@ -1,0 +1,47 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+
+// 1.5.0 Stage 1.5: turn the worklist item count into the indirect dispatch
+// command of the fused trace. An overflowed item or time array dispatches
+// zero groups so the host can halve the detector chunk and retry without ever
+// tracing truncated work.
+//
+// The dispatch uses both X and Y: VkDispatchIndirectCommand.x is a workgroup
+// count and is limited by maxComputeWorkGroupCount[0]. Stage 2 runs one
+// workgroup per item, so the item space is split into X rows of at most
+// max_groups_x and Y rows; Stage 2 reconstructs item_index =
+// gl_WorkGroupID.y * dispatch.x + gl_WorkGroupID.x.
+
+layout(local_size_x = 1) in;
+
+layout(push_constant, scalar) uniform Uniforms {
+    uint item_cap;
+    uint max_groups_x;
+    uint max_groups_y;
+} uniforms;
+
+// values[0] = (item_count, item_overflow, out_count, out_overflow);
+// values[1] = the indirect dispatch command;
+// values[2] = (times_count, times_overflow, trace_candidates, ray_queries);
+// values[3..] = diagnostics / attempt counters.
+layout(set=0,binding=0,scalar) buffer Control { uvec4 values[8]; } control;
+
+void main() {
+    uint count = control.values[0].x;
+    uint overflow = control.values[0].y | control.values[2].y
+        | control.values[5].z;
+    if (overflow != 0u || count == 0u || count > uniforms.item_cap) {
+        control.values[1] = uvec4(0u, 1u, 1u, 0u);
+        return;
+    }
+    uint groups_x = min(count, max(uniforms.max_groups_x, 1u));
+    uint groups_y = (count + groups_x - 1u) / groups_x;
+    if (groups_y > uniforms.max_groups_y) {
+        // Should be impossible because the host clamps item_cap to the 2D
+        // dispatch ceiling; keep the conservative retry path if it happens.
+        control.values[0].y = 1u;
+        control.values[1] = uvec4(0u, 1u, 1u, 0u);
+        return;
+    }
+    control.values[1] = uvec4(groups_x, groups_y, 1u, 0u);
+}

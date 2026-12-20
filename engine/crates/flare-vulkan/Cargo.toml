@@ -1,0 +1,10 @@
+[package]
+name = "flare-vulkan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ash.workspace = true
+bytemuck.workspace = true
+flare-core.workspace = true

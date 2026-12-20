@@ -1,0 +1,4 @@
+group_id,group_code,group_name,receptor_domain,receptor_type,group_detector_count
+0,P4_4A,residential_4A_north,FACADE_WINDOW,WINDOW,152
+1,P4_4B,residential_4B_east,FACADE_WINDOW,WINDOW,120
+2,P4_PLAZA,courtyard_plaza,STATIONARY_PLAZA,PLAZA,169

@@ -1,0 +1,58 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+#include "rough_common.glsl"
+
+// Pass B (10_02 §3.2): rough-triangle-to-sun shadow bitmap for one time tile.
+// Row major [time][tri_word] so Pass C reads a full word of triangles for one
+// instant with a coalesced load. A panel absorbs light from both sides, so the
+// shadow ray leaves along the sun-facing normal (n or -n) and any hit blocks.
+
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Uniforms {
+    uint tri_count;
+    uint tri_words;
+    uint time_count;
+    uint time_offset;
+    uint chunk_times;
+    float epsilon;
+    uint padding[2];
+} uniforms;
+layout(set=0,binding=0,scalar) readonly buffer Tris { RoughTri values[]; } tris;
+layout(set=0,binding=1,scalar) readonly buffer Suns { RoughSun values[]; } suns;
+layout(set=0,binding=2,scalar) buffer SunBits { uint values[]; } sun_bits;
+layout(set=0,binding=3) uniform accelerationStructureEXT scene_as;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    uint total = uniforms.chunk_times * uniforms.tri_count;
+    if (index >= total || uniforms.tri_count == 0u) {
+        return;
+    }
+    uint local_time = index / uniforms.tri_count;
+    uint triangle = index - local_time * uniforms.tri_count;
+    uint time = uniforms.time_offset + local_time;
+    if (time >= uniforms.time_count) {
+        return;
+    }
+    RoughTri tri = tris.values[triangle];
+    vec3 sun = suns.values[time].direction;
+    vec3 normal = normalize(tri.normal);
+    float alignment = dot(normal, sun);
+    if (abs(alignment) <= 1.0e-4) {
+        return;
+    }
+    vec3 facing = alignment >= 0.0 ? normal : -normal;
+    vec3 origin = tri.centroid_area.xyz + facing * max(uniforms.epsilon, 1.0e-3);
+    rayQueryEXT query;
+    rayQueryInitializeEXT(
+        query, scene_as, gl_RayFlagsOpaqueEXT, 0xFFu,
+        origin, 0.0, sun, 1.0e20);
+    while (rayQueryProceedEXT(query)) {}
+    if (rayQueryGetIntersectionTypeEXT(query, true)
+            == gl_RayQueryCommittedIntersectionNoneEXT) {
+        uint word = triangle >> 5;
+        uint bit = triangle & 31u;
+        atomicOr(sun_bits.values[time * uniforms.tri_words + word], 1u << bit);
+    }
+}

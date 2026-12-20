@@ -1,0 +1,105 @@
+{
+  "component": "hoy",
+  "counts": {
+    "catalog_samples": 21900,
+    "detail_events": 20,
+    "detectors": 20,
+    "events": 156600,
+    "hoys": 8740
+  },
+  "details": {
+    "analysis.catalog_list_seconds": 0.016918799999984913,
+    "analysis.catalog_lookup_seconds": 8.88821559999542,
+    "analysis.solar_altitude_seconds": 0.2134027999945829,
+    "analysis.summary_seconds": 0.2746723000000202,
+    "detail.preview_seconds": 0.019348000000036336,
+    "detail.select_seconds": 4.083793300000025
+  },
+  "events": [
+    [
+      "start",
+      "analysis",
+      9.59999988481286e-06
+    ],
+    [
+      "stop",
+      "analysis",
+      9.59999988481286e-06,
+      9.482166199999938
+    ],
+    [
+      "add",
+      "analysis",
+      9.482156600000053,
+      9.482171799999833
+    ],
+    [
+      "start",
+      "output",
+      9.48217909999994
+    ],
+    [
+      "stop",
+      "output",
+      9.48217909999994,
+      11.152857999999924
+    ],
+    [
+      "add",
+      "output",
+      1.6706788999999844,
+      11.152862899999946
+    ],
+    [
+      "start",
+      "detail",
+      11.15286419999984
+    ],
+    [
+      "stop",
+      "detail",
+      11.15286419999984,
+      15.289705099999992
+    ],
+    [
+      "add",
+      "detail",
+      4.136840900000152,
+      15.289708599999813
+    ],
+    [
+      "start",
+      "detail_output",
+      15.289710000000014
+    ],
+    [
+      "stop",
+      "detail_output",
+      15.289710000000014,
+      15.289714199999935
+    ],
+    [
+      "add",
+      "detail_output",
+      4.199999921183917e-06,
+      15.289714899999808
+    ]
+  ],
+  "flags": {
+    "detail": true
+  },
+  "overlaps": 0,
+  "run_id": "FLR-63db587942dcba81e595163e",
+  "schema": "flare-timing-1",
+  "stages": {
+    "analysis": 9.482156600000053,
+    "detail": 4.136840900000152,
+    "detail_output": 4.199999921183917e-06,
+    "output": 1.6706788999999844
+  },
+  "tag": "synthetic",
+  "unattributed_seconds": 5.279999982121808e-05,
+  "version": "0.5.0",
+  "wall_seconds": 15.289732699999831,
+  "written": "2026-11-24T21:07:03.077733"
+}

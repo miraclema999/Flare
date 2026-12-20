@@ -1,0 +1,63 @@
+{
+  "component": "annual",
+  "counts": {
+    "detectors": 20,
+    "events": 156600,
+    "segments": 0,
+    "targets": 20
+  },
+  "details": {
+    "analysis.continuous_analysis_seconds": 0.06898879999994278
+  },
+  "events": [
+    [
+      "start",
+      "analysis",
+      1.0200000133409048e-05
+    ],
+    [
+      "stop",
+      "analysis",
+      1.0200000133409048e-05,
+      0.06922230000009222
+    ],
+    [
+      "add",
+      "analysis",
+      0.06921209999995881,
+      0.06922640000016145
+    ],
+    [
+      "start",
+      "output",
+      0.0692297000000508
+    ],
+    [
+      "stop",
+      "output",
+      0.0692297000000508,
+      0.06924309999999423
+    ],
+    [
+      "add",
+      "output",
+      1.3399999943430885e-05,
+      0.06924420000018472
+    ]
+  ],
+  "flags": {
+    "include_segments": false
+  },
+  "overlaps": 0,
+  "run_id": "FLR-63db587942dcba81e595163e",
+  "schema": "flare-timing-1",
+  "stages": {
+    "analysis": 0.06921209999995881,
+    "output": 1.3399999943430885e-05
+  },
+  "tag": "synthetic",
+  "unattributed_seconds": 3.7600000268867007e-05,
+  "version": "0.5.0",
+  "wall_seconds": 0.06926240000007056,
+  "written": "2026-11-24T21:06:47.757818"
+}

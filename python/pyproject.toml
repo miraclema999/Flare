@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flare-export"
+version = "0.2.0"
+description = "Offline materialiser for Flare sparse group-minute exports"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.20",
+    "pandas>=1.3",
+    "pyarrow>=10",
+]
+
+[project.scripts]
+flare-export = "flare_export.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["flare_export*"]

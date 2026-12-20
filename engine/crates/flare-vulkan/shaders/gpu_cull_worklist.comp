@@ -1,0 +1,769 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_scalar_block_layout : require
+
+// 1.5.0 Stage 1: conservative sky-grid candidate compaction.
+//
+// One thread per (chunk detector, sequence). The thread applies the same
+// conservative pre-filters as the 1.4.3 CPU cull (exact coplanar distance,
+// first-group AABB hemisphere), then maps every triangle of the first group
+// into sun space through the sequence reflection chain and walks only the
+// sky-grid cells that the mapped triangle can cover.
+//
+// Each tile addresses a contiguous slice of sky_times. The legacy path
+// retains triangle multiplicity; the mixed C2 path uses a tile once per pair.
+//
+// Everything here only ever widens the candidate set: the exact f64 decision
+// happens in Stage 3 on the host. The +-1 cell padding, the 0.05 degree angle
+// margin and the -1e-4 hemisphere slack absorb the f32-vs-f64 boundary error.
+
+layout(local_size_x = 64) in;
+
+layout(push_constant, scalar) uniform Uniforms {
+    uint detector_count;
+    uint sequence_count;
+    uint azimuth_cells;
+    uint altitude_cells;
+    uint item_cap;
+    uint times_cap;
+    float bary_epsilon;
+    uint diagnostic;
+    float near_zero;
+    float denom_epsilon;
+    uint pair_times_budget;
+    uint block_count;
+    float c2_margin;
+    // Range splitting (P0 review): global sequence and first-group triangle
+    // ranges; rect_mode 0 = conservative legacy full-rect fallback,
+    // 1 = reviewed reduced rectangle; fine-facet acceptance margin inputs.
+    uint sequence_start;
+    uint triangle_start;
+    uint triangle_limit;
+    uint rect_mode;
+    uint fine_mode;
+    float fine_ratio;
+    float solar_disk_radians;
+    // Half-open global `sky_times` CSR position range for time-block splits.
+    uint time_start;
+    uint time_end;
+} uniforms;
+
+// 2 vec4 per detector: (position, max_distance), (axis, 0).
+layout(set=0,binding=0,scalar) readonly buffer Detectors { vec4 values[]; } detectors;
+// 2 vec4 per group: AABB min, AABB max.
+layout(set=0,binding=1,scalar) readonly buffer GroupBounds { vec4 values[]; } group_bounds;
+// 2 vec4 per group: representative point, unit normal.
+layout(set=0,binding=2,scalar) readonly buffer GroupPlanes { vec4 values[]; } group_planes;
+// uvec4 per sequence: (steps_offset, length, first_group, 0).
+layout(set=0,binding=3,scalar) readonly buffer SequenceMeta { uvec4 values[]; } sequence_meta;
+// vec4 per step: (normal.xyz, uintBitsToFloat(group_id)).
+layout(set=0,binding=4,scalar) readonly buffer SequenceSteps { vec4 values[]; } sequence_steps;
+// CSR: group -> triangle indices.
+layout(set=0,binding=5,scalar) readonly buffer GroupTriangleOffsets { uint values[]; } group_triangle_offsets;
+layout(set=0,binding=6,scalar) readonly buffer GroupTriangleIndices { uint values[]; } group_triangle_indices;
+// 3 vec4 per triangle: a, b, c.
+layout(set=0,binding=7,scalar) readonly buffer Triangles { vec4 values[]; } triangles;
+// Sky grid CSR: 360 * 90 cells + 1 offsets, then the time indices.
+layout(set=0,binding=8,scalar) readonly buffer SkyOffsets { uint values[]; } sky_offsets;
+#ifdef FLARE_PLAN
+layout(set=0,binding=9,scalar) readonly buffer Prefix { uvec2 values[]; } prefix;
+#else
+layout(set=0,binding=9,scalar) readonly buffer SkyTimes { uint values[]; } sky_times;
+#endif
+// vec4 per instant: (direction.xyz, dni_lux).
+layout(set=0,binding=10,scalar) readonly buffer SunDirs { vec4 values[]; } sun_dirs;
+// uvec4 per item: (detector_local, sequence, time_offset, time_count).
+layout(set=0,binding=11,scalar) buffer Worklist { uvec4 values[]; } worklist;
+// values[0] = (item_count, item_overflow, out_count, out_overflow);
+// values[1] = the indirect dispatch command;
+// values[2] = (times_count, times_overflow, trace_candidates, ray_queries);
+// values[3] = diagnostic counters (triangles, coplanar, aabb, dot);
+// values[4] = diagnostic counters (denominator, signed, moller, pairs);
+// values[5] = (item_attempts, time_attempts, c2_blocks, c2_candidates).
+layout(set=0,binding=12,scalar) buffer Control { uvec4 values[8]; } control;
+// `FLARE_GPU_DIAG=2` rectangle dump: one 3 x uvec4 record per
+// (detector_local 0, sequence, triangle slot).
+layout(set=0,binding=13,scalar) writeonly buffer DebugRects { uvec4 values[]; } debug_rects;
+// 1 for an unmerged single-triangle plane group (fine-facet candidate).
+layout(set=0,binding=14,scalar) readonly buffer FineFlags { uint values[]; } fine_flags;
+
+const uint MAX_STEPS = 8u;
+const float ANGLE_EPSILON = 0.05;
+const float MIN_DISTANCE = 1.0e-9;
+
+// Per-invocation stop flag: once this thread observes an overflow at a cap,
+// it stops touching the global counters. Flags themselves are only written
+// with atomicExchange and never read non-atomically here.
+bool thread_overflow = false;
+uint thread_times_emitted = 0u;
+
+// Per-invocation state shared by the helpers below.
+vec3 chain_normals[MAX_STEPS];
+uint chain_length = 0u;
+uint local_detector = 0u;
+uint local_sequence = 0u;
+
+vec3 reflect_direction(vec3 direction, vec3 normal) {
+    return direction - 2.0 * dot(direction, normal) * normal;
+}
+
+// flare-core's `inverse_chain` walks the sequence FORWARD (group 0 first) when
+// it maps the triangle corners into sky space. The reverse chain (used for the
+// actual sun direction) lives in Stage 2, where each lane computes it once.
+vec3 apply_chain_forward(vec3 value) {
+    for (uint step = 0u; step < chain_length; ++step) {
+        value = reflect_direction(value, chain_normals[step]);
+    }
+    return value;
+}
+
+float angle_between(vec3 first, vec3 second) {
+    return acos(clamp(dot(first, second), -1.0, 1.0));
+}
+
+// True when the highest/lowest point of the great circle lies on the arc.
+// Same tolerance as flare-core: a looser window makes the f32 track fall back
+// to a full-azimuth rectangle for ordinary curved multi-bounce geometry, which
+// doubles the traced instants and the signed-distance rejects.
+bool on_arc(vec3 first, vec3 point, vec3 second, float arc) {
+    return angle_between(first, point) + angle_between(point, second) <= arc + 1.0e-6;
+}
+
+float altitude_of(vec3 value) {
+    return degrees(asin(clamp(value.z, -1.0, 1.0)));
+}
+
+float azimuth_of(vec3 value) {
+    float azimuth = degrees(atan(value.y, value.x));
+    return azimuth < 0.0 ? azimuth + 360.0 : azimuth;
+}
+
+struct Rect {
+    uint row_start;
+    uint row_end;
+    uint col_start0;
+    uint col_end0;
+    uint col_start1;
+    uint col_end1;
+    uint range_count;
+};
+
+uint clamp_row(float value) {
+    return uint(clamp(floor(value), 0.0, float(uniforms.altitude_cells) - 1.0));
+}
+
+uint clamp_column(float value) {
+    return uint(clamp(floor(value), 0.0, float(uniforms.azimuth_cells) - 1.0));
+}
+
+#ifdef FLARE_PLAN
+uint reason;
+uvec2 rect_sum(uint r0, uint r1, uint c0, uint c1) {
+    uint stride = uniforms.azimuth_cells + 1u;
+    uint u = r0 * stride;
+    uint v = (r1 + 1u) * stride;
+    return (prefix.values[v+c1+1u] - prefix.values[u+c1+1u])
+         - (prefix.values[v+c0] - prefix.values[u+c0]);
+}
+uvec2 add_bounded(uvec2 a, uvec2 b) {
+    return a + min(uvec2(0xffffffffu)-a, b);
+}
+#define REASON(code) reason = code
+#else
+#define REASON(code)
+#endif
+
+Rect full_rect() {
+    Rect rect;
+    rect.row_start = 0u;
+    rect.row_end = uniforms.altitude_cells - 1u;
+    rect.col_start0 = 0u;
+    rect.col_end0 = uniforms.azimuth_cells - 1u;
+    rect.col_start1 = 0u;
+    rect.col_end1 = 0u;
+    rect.range_count = 1u;
+    return rect;
+}
+
+Rect empty_rect() {
+    Rect rect;
+    rect.row_start = 0u;
+    rect.row_end = 0u;
+    rect.col_start0 = 0u;
+    rect.col_end0 = 0u;
+    rect.col_start1 = 0u;
+    rect.col_end1 = 0u;
+    rect.range_count = 0u;
+    return rect;
+}
+
+float triangle_omega(vec3 p, vec3 v0, vec3 v1, vec3 v2) {
+    vec3 a = v0 - p;
+    vec3 b = v1 - p;
+    vec3 c = v2 - p;
+    if (length(a) < 1.0e-6 || length(b) < 1.0e-6 || length(c) < 1.0e-6) {
+        return 0.0;
+    }
+    a = normalize(a);
+    b = normalize(b);
+    c = normalize(c);
+    float numerator = abs(dot(a, cross(b, c)));
+    float denominator = 1.0 + dot(a, b) + dot(b, c) + dot(c, a);
+    return 2.0 * atan(numerator, denominator);
+}
+
+float triangle_angular_radius(vec3 p, vec3 v0, vec3 v1, vec3 v2) {
+    vec3 middle = (v0 + v1 + v2) / 3.0;
+    float distance = length(middle - p);
+    if (!(distance > 1.0e-9)) {
+        return 0.0;
+    }
+    float radius = max(length(v0 - middle),
+        max(length(v1 - middle), length(v2 - middle)));
+    return asin(clamp(radius / distance, 0.0, 1.0));
+}
+
+// True when the zenith direction is in the cone spanned by the mapped corners.
+// Near-degenerate orientation is treated as "inside" so the caller widens the
+// rectangle to altitude 90 / full azimuth instead of risking a missed pole.
+bool mapped_triangle_contains_zenith(vec3 a, vec3 b, vec3 c) {
+    vec3 z = vec3(0.0, 0.0, 1.0);
+    float max_edge = max(angle_between(a, b),
+        max(angle_between(b, c), angle_between(c, a)));
+    float nearest = min(angle_between(a, z),
+        min(angle_between(b, z), angle_between(c, z)));
+    // A spherical triangle lies within its largest pairwise edge from every
+    // one of its vertices. If even the nearest vertex is farther from the
+    // zenith than that diameter, the zenith cannot be inside. This avoids an
+    // unreliable f32 determinant for tiny mapped triangles near the horizon.
+    if (max_edge < 1.0 && nearest > max_edge + 1.0e-3) {
+        return false;
+    }
+    // Large mapped triangles have a well-conditioned determinant; only tiny
+    // triangles need the diameter shortcut above.
+    float det = dot(a, cross(b, c));
+    if (abs(det) <= 1.0e-7) {
+        return true;
+    }
+    float alpha = dot(z, cross(b, c));
+    float beta = dot(a, cross(z, c));
+    float gamma = dot(a, cross(b, z));
+    float eps = 1.0e-4 * abs(det);
+    return alpha * det >= -eps && beta * det >= -eps && gamma * det >= -eps;
+}
+
+// Conservative cell rectangle of one mapped triangle; the degenerate cases
+// mirror `mapped_cell_range` in flare-core and ask for the whole catalog.
+Rect triangle_rect(vec3 origin, vec3 corner0, vec3 corner1, vec3 corner2,
+                   float margin_deg, uint rect_mode) {
+    vec3 corners[3];
+    corners[0] = corner0;
+    corners[1] = corner1;
+    corners[2] = corner2;
+    // Detect a detector lying in (or numerically on) the triangle plane from
+    // the ORIGINAL triangle geometry. `scaled` below also becomes small for a
+    // tiny or edge-on far triangle; using it alone as the coplanarity test
+    // would make every such triangle scan the whole catalog.
+    vec3 edge01 = corner1 - corner0;
+    vec3 edge02 = corner2 - corner0;
+    vec3 raw_normal = cross(edge01, edge02);
+    float raw_length = length(raw_normal);
+    bool near_coplanar = false;
+    if (raw_length <= 1.0e-12) {
+        REASON(1u);
+        return full_rect();
+    }
+    vec3 unit_triangle_normal = raw_normal / raw_length;
+    float plane_distance = abs(dot(origin - corner0, unit_triangle_normal));
+    float triangle_span = max(length(edge01),
+        max(length(edge02), length(corner2 - corner1)));
+    near_coplanar = plane_distance <= max(1.0e-5, triangle_span * 1.0e-5);
+    vec3 mapped[3];
+    for (uint index = 0u; index < 3u; ++index) {
+        vec3 offset = corners[index] - origin;
+        float distance_value = length(offset);
+        if (distance_value < MIN_DISTANCE) {
+            REASON(2u);
+            return full_rect();
+        }
+        vec3 value = apply_chain_forward(offset / distance_value);
+        float value_length = length(value);
+        if (value_length <= 1.0e-15) {
+            REASON(3u);
+            return full_rect();
+        }
+        mapped[index] = value / value_length;
+    }
+    vec3 plane = cross(mapped[0], mapped[1]);
+    float plane_length = length(plane);
+    if (plane_length <= 1.0e-9) {
+        REASON(4u);
+        return full_rect();
+    }
+    float scaled = dot(mapped[2], plane) / plane_length;
+    // rect_mode 0 keeps the conservative legacy full-sky fallback exactly;
+    // rect_mode 1 uses the reviewed reduced rule (only genuinely near-coplanar
+    // geometry falls back; isolated small/far triangles use the corner/edge
+    // rectangle below). The reduced mode remains opt-in until coverage passes.
+    if (rect_mode == 0u) {
+        if (abs(scaled) <= 1.0e-6) {
+            REASON(near_coplanar ? 6u : 5u);
+            return full_rect();
+        }
+    } else if (abs(scaled) <= 1.0e-6 && near_coplanar) {
+        REASON(6u);
+        return full_rect();
+    }
+    float altitude_min = 1.0e30;
+    float altitude_max = -1.0e30;
+    for (uint index = 0u; index < 3u; ++index) {
+        float altitude = altitude_of(mapped[index]);
+        altitude_min = min(altitude_min, altitude);
+        altitude_max = max(altitude_max, altitude);
+    }
+    // Azimuth can change much faster than arc length near a pole. Match the
+    // CPU conservative fallback instead of relying on the vertex arc bound.
+    bool full_azimuth = altitude_max >= 80.0;
+    if (mapped_triangle_contains_zenith(mapped[0], mapped[1], mapped[2])) {
+        REASON(8u);
+        altitude_max = 90.0;
+        full_azimuth = true;
+    }
+    float max_edge = 0.0;
+    for (uint edge = 0u; edge < 3u; ++edge) {
+        vec3 first = mapped[edge];
+        vec3 second = mapped[(edge + 1u) % 3u];
+        float arc = angle_between(first, second);
+        max_edge = max(max_edge, degrees(arc));
+        vec3 axis = cross(first, second);
+        float axis_length = length(axis);
+        // f32 red line (GUIDE §5): a near-parallel pair produces a garbage
+        // axis once normalized, so the whole catalog is the only safe answer.
+        // 1e-15 is f64 territory and must never be used in this shader.
+        if (axis_length <= 1.0e-6) {
+            // Conservative legacy mode keeps the old whole-catalog fallback.
+            // Reduced mode skips the bulge only for verified near-parallel
+            // corners (dot > 0.5); antipodal and uncertain signs fall back.
+            if (rect_mode == 0u || dot(first, second) < 0.5) {
+                REASON(7u);
+                return full_rect();
+            }
+            continue;
+        }
+        vec3 unit_axis = axis / axis_length;
+        vec3 projected = vec3(
+            -unit_axis.x * unit_axis.z,
+            -unit_axis.y * unit_axis.z,
+            1.0 - unit_axis.z * unit_axis.z);
+        float projected_length = length(projected);
+        if (projected_length <= 1.0e-6) {
+#ifdef FLARE_PLAN
+            if (reason == 0u) reason = 9u;
+#endif
+            // Horizontal great circle: its plane normal is parallel to the
+            // z axis, so every point on the circle is within
+            // asin(projected_length) of altitude zero. The old full-sky
+            // fallback made detector-height / panel-edge alignment select
+            // every sky row (the 0.5 m worklist explosion).
+            float amplitude = degrees(asin(clamp(projected_length, 0.0, 1.0)));
+            altitude_max = max(altitude_max, amplitude);
+            altitude_min = min(altitude_min, -amplitude);
+            continue;
+        }
+        vec3 highest = projected / projected_length;
+        if (on_arc(first, highest, second, arc)) {
+            altitude_max = max(altitude_max, altitude_of(highest));
+        }
+        vec3 lowest = -highest;
+        if (on_arc(first, lowest, second, arc)) {
+            altitude_min = min(altitude_min, altitude_of(lowest));
+        }
+    }
+    float margin = max(margin_deg, 0.0);
+    altitude_max = min(altitude_max + ANGLE_EPSILON + margin, 90.0);
+    altitude_min = max(altitude_min - ANGLE_EPSILON - margin, -90.0);
+    full_azimuth = full_azimuth || altitude_max >= 80.0;
+    if (altitude_max < 0.0) {
+        return empty_rect();
+    }
+    Rect rect;
+    rect.row_start = clamp_row((altitude_min + 90.0) / 2.0 - 1.0);
+    rect.row_end = clamp_row((altitude_max + 90.0) / 2.0 + 1.0);
+    rect.col_start1 = 0u;
+    rect.col_end1 = 0u;
+    rect.range_count = 0u;
+    if (full_azimuth) {
+        rect.col_start0 = 0u;
+        rect.col_end0 = uniforms.azimuth_cells - 1u;
+        rect.range_count = 1u;
+        return rect;
+    }
+    float azimuth_min = 1.0e30;
+    float azimuth_max = -1.0e30;
+    for (uint index = 0u; index < 3u; ++index) {
+        float azimuth = azimuth_of(mapped[index]);
+        azimuth_min = min(azimuth_min, azimuth);
+        azimuth_max = max(azimuth_max, azimuth);
+    }
+    float delta = max_edge + ANGLE_EPSILON + 1.0 + margin;
+    if ((azimuth_max - azimuth_min) + 2.0 * delta >= 360.0) {
+        rect.col_start0 = 0u;
+        rect.col_end0 = uniforms.azimuth_cells - 1u;
+        rect.range_count = 1u;
+        return rect;
+    }
+    float low = azimuth_min - delta;
+    float width = (azimuth_max - azimuth_min) + 2.0 * delta;
+    float start = mod(low, 360.0);
+    if (start + width <= 360.0) {
+        rect.col_start0 = clamp_column(start - 1.0);
+        rect.col_end0 = clamp_column(start + width + 1.0);
+        rect.range_count = 1u;
+    } else {
+        rect.col_start0 = clamp_column(start - 1.0);
+        rect.col_end0 = uniforms.azimuth_cells - 1u;
+        rect.col_start1 = 0u;
+        rect.col_end1 = clamp_column(start + width + 1.0 - 360.0);
+        rect.range_count = 2u;
+    }
+    return rect;
+}
+
+// Attempt counters use plain atomicAdd. Each invocation stops touching the
+// global counters after its first cap rejection (thread_overflow); flags are
+// only written via atomicExchange and prep reads them after the compute
+// barrier. Accepted counts are therefore bounded by cap + one in-flight
+// increment per invocation, safely below the u32 wrap point. Prep dispatches
+// zero workgroups on any overflow and the host retries a halved chunk without
+// truncation.
+// 64-bit attempt/candidate counters: values[6] holds the high words so a
+// large submission cannot wrap the 32-bit atomics and lose the high bits.
+void record_item_attempt() {
+    uint old = atomicAdd(control.values[5].x, 1u);
+    if (old == 0xFFFFFFFFu) {
+        atomicAdd(control.values[6].z, 1u);
+    }
+}
+
+void record_time_attempt(uint count) {
+    if (count == 0u) {
+        return;
+    }
+    uint old = atomicAdd(control.values[5].y, count);
+    if (old > 0xFFFFFFFFu - count) {
+        atomicAdd(control.values[6].w, 1u);
+    }
+}
+
+// Emit one CSR tile of the sky grid. `time_count <= 64`, and Stage 2 reads
+// `skygrid_times[time_start + lane]` directly, so no per-chunk instant array
+// (and no per-thread local buffer) exists at all.
+void emit_tile(uint detector_local, uint sequence_index, uint triangle_index,
+               uint time_start, uint time_count) {
+    if (thread_overflow) {
+        return;
+    }
+    // Per-invocation workload budget: a single near-coplanar detector/sequence
+    // can otherwise expand one group's full-sky fallback into billions of
+    // slots. Exceeding it fails the batch explicitly (the host retries/aborts)
+    // instead of letting one GPU thread run for an unbounded time.
+    if (time_count > uniforms.pair_times_budget
+            || thread_times_emitted > uniforms.pair_times_budget - time_count) {
+        thread_overflow = true;
+        atomicExchange(control.values[5].z, 1u);
+        return;
+    }
+    thread_times_emitted += time_count;
+    record_item_attempt();
+    uint slot = atomicAdd(control.values[0].x, 1u);
+    if (slot >= uniforms.item_cap) {
+        thread_overflow = true;
+        atomicExchange(control.values[0].y, 1u);
+        return;
+    }
+    record_time_attempt(time_count);
+    if (uniforms.times_cap < time_count) {
+        thread_overflow = true;
+        atomicExchange(control.values[2].y, 1u);
+        return;
+    }
+    uint time_slot = atomicAdd(control.values[2].x, time_count);
+    if (time_slot > uniforms.times_cap - time_count) {
+        thread_overflow = true;
+        atomicExchange(control.values[2].y, 1u);
+        return;
+    }
+    worklist.values[slot] = uvec4(
+        detector_local,
+        sequence_index,
+        (triangle_index << 7u) | (time_count & 0x7Fu),
+        time_start);
+}
+
+#ifdef FLARE_MIXED
+#include "c2_interval.glsl"
+layout(set=0,binding=15,scalar) readonly buffer Tree { vec4 values[]; } tree;
+
+// One invocation owns the entire (detector, sequence) pair. Project sun
+// boxes lazily into the group's frame, using forward-reflected axes (the
+// transpose of the inverse chain). The per-pair overflow bound stays 64.
+bool mixed_group(uint g, vec3 p, vec3 normal) {
+    uint base = g * 4u;
+    vec3 u = tree.values[base].xyz;
+    vec3 v = tree.values[base + 1u].xyz;
+    vec3 lo = tree.values[base + 2u].xyz;
+    vec3 hi = tree.values[base + 3u].xyz;
+    vec3 origin = vec3(dot(p, u), dot(p, v), dot(p, normal));
+    mat3 axes = transpose(mat3(apply_chain_forward(u), apply_chain_forward(v),
+                               apply_chain_forward(normal)));
+    mat3 width = mat3(abs(axes[0]), abs(axes[1]), abs(axes[2]));
+    vec3 slack = vec3(1.0e-4);
+    // Keep all possible pole intersections on the legacy path, per pair.
+    if (block_may_hit(origin, lo, hi, axes[2] - slack, axes[2] + slack)) {
+        return false;
+    }
+    uint tested = 0u;
+    uint node = uniforms.block_count; // first tree vec4 after group frames
+    while (node < uint(tree.values.length()) && !thread_overflow) {
+        vec4 a = tree.values[node];
+        vec4 b = tree.values[node + 1u];
+        uint first = floatBitsToUint(a.w);
+        uint end = floatBitsToUint(b.w);
+        bool leaf = first != 0u;
+        vec3 center = axes * (0.5 * (a.xyz + b.xyz));
+        vec3 half_width = width * (0.5 * (b.xyz - a.xyz)) + slack;
+        if (leaf) tested++;
+        if (!block_may_hit(origin, lo, hi, center - half_width, center + half_width)) {
+            node = leaf ? node + 2u : end;
+            continue;
+        }
+        if (leaf) {
+            uint pos = max(first - 1u, uniforms.time_start);
+            end = min(end, uniforms.time_end);
+            while (pos < end && !thread_overflow) {
+                uint count = min(end - pos, 64u);
+                emit_tile(local_detector, local_sequence | 0x80000000u, 0u, pos, count);
+                pos += count;
+            }
+        }
+        node += 2u;
+    }
+    uint previous = atomicAdd(control.values[7].x, tested);
+    if (previous > 0xffffffffu - tested) atomicAdd(control.values[7].z, 1u);
+    atomicAdd(control.values[7].y, 1u);
+    return true;
+}
+#endif
+
+void main() {
+    thread_overflow = false;
+    uint thread = gl_GlobalInvocationID.x;
+    if (thread >= uniforms.detector_count * uniforms.sequence_count) {
+        return;
+    }
+    local_detector = thread / uniforms.sequence_count;
+    local_sequence = uniforms.sequence_start + thread % uniforms.sequence_count;
+#ifdef FLARE_PLAN
+    // One compact row per pair, including all early returns. No event or
+    // worklist is consumed during preflight. xy = totals, zw = triangle peak.
+    worklist.values[thread] = uvec4(0u);
+    uvec4 cost = uvec4(0u);
+#endif
+
+    uvec4 meta = sequence_meta.values[local_sequence];
+    uint steps_offset = meta.x;
+    uint step_count = meta.y;
+    uint first_group = meta.z;
+    if (step_count == 0u || step_count > MAX_STEPS) {
+        return;
+    }
+    chain_length = step_count;
+    for (uint step = 0u; step < step_count; ++step) {
+        chain_normals[step] = sequence_steps.values[steps_offset + step].xyz;
+    }
+
+    vec4 detector = detectors.values[local_detector * 2u];
+    vec3 origin = detector.xyz;
+    vec3 axis = detectors.values[local_detector * 2u + 1u].xyz;
+
+    vec4 bounds_min = group_bounds.values[first_group * 2u];
+    vec4 bounds_max = group_bounds.values[first_group * 2u + 1u];
+    vec3 plane_point = group_planes.values[first_group * 2u].xyz;
+    vec3 plane_normal = group_planes.values[first_group * 2u + 1u].xyz;
+
+    // Near-coplanar skip: the tracer requires t = signed_distance /
+    // denominator > epsilon with |denominator| > denom_epsilon, so a detector
+    // whose |signed_distance| <= epsilon * denom_epsilon can never be
+    // accepted. Skipping it also avoids the degenerate full-sky triangle_rect
+    // fallback for a detector sitting numerically on the glass plane (a tiny
+    // f32 residual such as -1.4e-17 used to pass the old `== 0.0` check).
+    float signed_distance = dot(plane_point - origin, plane_normal);
+    if (signed_distance == 0.0
+            || abs(signed_distance) <= uniforms.near_zero * uniforms.denom_epsilon) {
+        if (uniforms.diagnostic != 0u) atomicAdd(control.values[3].y, 1u);
+        return;
+    }
+
+    // Group AABB hemisphere pre-reject: only all eight corners strictly behind
+    // the detector plane reject the pair (grazing corners are kept). An empty
+    // group has an inverted box and never rejects here.
+    bool any_front = bounds_min.x > bounds_max.x;
+    for (uint corner = 0u; corner < 8u; ++corner) {
+        if (any_front) {
+            break;
+        }
+        vec3 point = vec3(
+            ((corner & 1u) != 0u) ? bounds_max.x : bounds_min.x,
+            ((corner & 2u) != 0u) ? bounds_max.y : bounds_min.y,
+            ((corner & 4u) != 0u) ? bounds_max.z : bounds_min.z);
+        if (dot(point - origin, axis) >= -1.0e-4) {
+            any_front = true;
+        }
+    }
+    if (!any_front) {
+        if (uniforms.diagnostic != 0u) atomicAdd(control.values[3].z, 1u);
+        return;
+    }
+    if (uniforms.diagnostic != 0u) atomicAdd(control.values[4].w, 1u);
+
+    uint count_tiles = 0u;
+    uint group_triangle_first = group_triangle_offsets.values[first_group];
+    uint group_triangle_total =
+        group_triangle_offsets.values[first_group + 1u] - group_triangle_first;
+    if (uniforms.triangle_start >= group_triangle_total) {
+        return;
+    }
+#ifdef FLARE_MIXED
+    if (group_triangle_total > 1u && uniforms.triangle_start == 0u
+        && uniforms.triangle_limit == 0xffffffffu
+        && mixed_group(first_group, origin - plane_point, plane_normal)) {
+        return;
+    }
+    atomicAdd(control.values[7].w, 1u);
+#endif
+    uint active_triangles = min(
+        group_triangle_total - uniforms.triangle_start,
+        uniforms.triangle_limit);
+    uint triangle_begin = group_triangle_first + uniforms.triangle_start;
+    uint triangle_end = triangle_begin + active_triangles;
+    if (triangle_begin == triangle_end) {
+        return;
+    }
+    thread_times_emitted = 0u;
+    // Optional Y lanes partition the original triangle interval. Each lane
+    // keeps its own time budget. Avoid overflow on the last partial stripe.
+    for (uint triangle_slot = gl_WorkGroupID.y; triangle_slot < active_triangles;
+            triangle_slot += gl_NumWorkGroups.y) {
+        uint slot = triangle_begin + triangle_slot;
+        if (thread_overflow) {
+            return;
+        }
+        uint triangle_index = group_triangle_indices.values[slot];
+        vec3 first = triangles.values[triangle_index * 3u].xyz;
+        vec3 second = triangles.values[triangle_index * 3u + 1u].xyz;
+        vec3 third = triangles.values[triangle_index * 3u + 2u].xyz;
+        float margin_deg = 0.0;
+        if (uniforms.fine_mode != 0u && fine_flags.values[triangle_index] == 1u) {
+            float omega_sun = 6.283185307179586
+                * (1.0 - cos(uniforms.solar_disk_radians));
+            float omega = triangle_omega(origin, first, second, third);
+            if (omega_sun > 0.0 && omega <= uniforms.fine_ratio * omega_sun) {
+                margin_deg = degrees(
+                    uniforms.solar_disk_radians
+                    + 2.0 * triangle_angular_radius(origin, first, second, third)
+                    + 1.0e-4);
+            }
+        }
+        REASON(0u);
+        Rect rect = triangle_rect(
+            origin, first, second, third, margin_deg, uniforms.rect_mode);
+#ifdef FLARE_PLAN
+        if (uniforms.diagnostic != 0u) {
+            // 1..7 are mutually exclusive full-sky cases. 8,9 are zenith
+            // and horizontal-edge handling, not necessarily full sky.
+            atomicAdd(control.values[reason >> 2u][reason & 3u], 1u);
+        }
+        uvec2 tri = uvec2(0u);
+        // Bounded, explicitly requested single-triangle coverage probe.
+        if (uniforms.diagnostic == 2u && triangle_slot == 0u
+                && thread < uint(debug_rects.values.length()) / 2u) {
+            debug_rects.values[2u*thread] =
+                uvec4(rect.row_start, rect.row_end, rect.col_start0, rect.col_end0);
+            debug_rects.values[2u*thread + 1u] =
+                uvec4(rect.col_start1, rect.col_end1, rect.range_count, triangle_index);
+        }
+        if (rect.range_count > 0u) {
+            tri = rect_sum(rect.row_start, rect.row_end, rect.col_start0, rect.col_end0);
+            if (rect.range_count > 1u) {
+                tri = add_bounded(tri, rect_sum(rect.row_start, rect.row_end,
+                                                rect.col_start1, rect.col_end1));
+            }
+        }
+        cost.xy = add_bounded(cost.xy, tri);
+        cost.zw = max(cost.zw, tri);
+#else
+        // DebugRects holds 4096 records of 3 uvec4 (12288 uvec4). Only the
+        // first 1024 sequences fit at 4 triangle slots; out-of-range sequences
+        // must not write past the declared buffer.
+        if (uniforms.diagnostic == 2u && local_detector == 0u
+                && local_sequence < 1024u && triangle_slot < 4u) {
+            uint base = (local_sequence * 4u + triangle_slot) * 3u;
+            if (base + 2u < uint(debug_rects.values.length())) {
+            debug_rects.values[base] =
+                uvec4(local_detector, local_sequence, triangle_slot,
+                      (rect.range_count << 1u) | (triangle_index << 8u));
+            debug_rects.values[base + 1u] =
+                uvec4(rect.row_start, rect.row_end, rect.col_start0, rect.col_end0);
+            debug_rects.values[base + 2u] =
+                uvec4(rect.col_start1, rect.col_end1, 0u, 0u);
+            }
+        }
+        for (uint range = 0u; range < rect.range_count; ++range) {
+            if (thread_overflow) {
+                return;
+            }
+            uint column_begin = range == 0u ? rect.col_start0 : rect.col_start1;
+            uint column_end = range == 0u ? rect.col_end0 : rect.col_end1;
+            for (uint row = rect.row_start; row <= rect.row_end; ++row) {
+                if (thread_overflow) {
+                    return;
+                }
+                for (uint column = column_begin; column <= column_end; ++column) {
+                    if (thread_overflow) {
+                        return;
+                    }
+                    uint cell = row * uniforms.azimuth_cells + column;
+                    uint time_begin = sky_offsets.values[cell];
+                    uint time_end = sky_offsets.values[cell + 1u];
+                    // Time-range split: clip this cell's CSR slice to the
+                    // globally addressed half-open range. Ranges partition the
+                    // CSR, so no tile is dropped or submitted twice.
+                    uint clipped_begin = max(time_begin, uniforms.time_start);
+                    uint clipped_end = min(time_end, uniforms.time_end);
+                    if (clipped_begin >= clipped_end) {
+                        continue;
+                    }
+                    for (uint offset = clipped_begin; offset < clipped_end;) {
+                        uint count = min(64u, clipped_end - offset);
+                        emit_tile(local_detector, local_sequence, triangle_index,
+                                  offset, count);
+                        offset += count;
+                        if (thread_overflow) {
+                            return;
+                        }
+                        count_tiles += 1u;
+                    }
+                }
+            }
+        }
+#endif
+    }
+#ifdef FLARE_PLAN
+    worklist.values[thread] = cost;
+#else
+    if (uniforms.diagnostic != 0u) {
+        if (count_tiles != 0u) atomicAdd(control.values[3].w, count_tiles);
+        atomicAdd(control.values[3].x, triangle_end - triangle_begin);
+    }
+#endif
+}

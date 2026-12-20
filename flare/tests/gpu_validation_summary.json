@@ -1,0 +1,234 @@
+{
+  "date": "2026-11-25",
+  "component_version": "0.5.0",
+  "native_module": "_flare_engine.v8.cp39-win_amd64.pyd",
+  "toolchain": {
+    "rust": "1.100.0 stable-x86_64-pc-windows-gnu (project-local)",
+    "glslang": "16.6.0 (Khronos main-tot, hash-verified)",
+    "pyo3": "0.27.2",
+    "python": "Rhino 8 CPython 3.9.10"
+  },
+  "device": "NVIDIA GeForce RTX 4080 Laptop GPU",
+  "results": {
+    "flare_core_rust_tests": {
+      "status": "PASS",
+      "passed": 4
+    },
+    "vulkan_spirv_build": {
+      "status": "PASS",
+      "shaders": [
+        "specular_paths",
+        "target_paths"
+      ]
+    },
+    "vulkan_gpu_tests": {
+      "status": "PASS",
+      "passed": 3,
+      "scope": "analytic mirror, batch invariance, empty scene, cancellation, and target acceptance equal in every batch (added for v8)"
+    },
+    "gpu_cpu_path_comparison": {
+      "status": "PASS",
+      "records": 96,
+      "includes_visible_distance": true
+    },
+    "plane_group_regression": {
+      "status": "PASS",
+      "tests": 10,
+      "scope": "signed offsets: parallel symmetric planes split, flipped normals merge, tolerances, analytic half-plane paths CPU+GPU, cavity, warped quad followed triangle by triangle"
+    },
+    "target_preview_geometry": {
+      "status": "PASS",
+      "tests": 4,
+      "scope": "targeted previews use the record sample, never the sampler; explicit range guard; sampled previews unchanged"
+    },
+    "target_bounds": {
+      "status": "PASS",
+      "tests": 4,
+      "scope": "max_targets cap, empty catalog, u32 packing contract, unknown ray id error"
+    },
+    "target_streaming": {
+      "status": "PASS",
+      "tests": 6,
+      "scope": "CPU/GPU stream equals full build event by event, block invariance, cancel between blocks, max_targets, measured memory peaks"
+    },
+    "target_cache": {
+      "status": "PASS",
+      "tests": 3,
+      "scope": "session counters, radius rebuilds from cached candidates, catalog rebuild keeps native scene"
+    },
+    "native_acceptance": {
+      "status": "PASS",
+      "tests": 5,
+      "scope": "accept mode equals the Python golden filter, mixed scene, cavity, acceptance independent of the batch size (added for v8), missing face groups error"
+    },
+    "phase4_semantics": {
+      "status": "PASS",
+      "tests": 4,
+      "scope": "rule_qualified_minutes, representative HOY event, zero-event targets, catalog-driven HOY range"
+    },
+    "gh_cpu_end_to_end": {
+      "status": "PASS"
+    },
+    "gh_gpu_end_to_end": {
+      "status": "PASS",
+      "backend": "vulkan"
+    },
+    "gh_workflow_cpu": {
+      "status": "PASS",
+      "scope": "target-path Solver, Annual, HOY, idle preservation, and a complete disjoint cold timing record"
+    },
+    "gh_workflow_gpu": {
+      "status": "PASS",
+      "backend": "vulkan-targeted",
+      "scope": "target-path Solver, Annual, HOY, idle preservation, and a complete disjoint cold timing record"
+    },
+    "gh_double_solve_cache": {
+      "status": "PASS",
+      "scope": "second identical solve reports 'Target candidates cache: hit' with an identical run_id"
+    },
+    "gh_stale_inputs": {
+      "status": "PASS",
+      "scope": "idle Annual/HOY report STALE when run_id or HOY inputs change"
+    },
+    "stage_timing_instrumentation": {
+      "status": "PASS",
+      "tests": 7,
+      "scope": "stage partition arithmetic and nesting self-check; JSONL logging and opt-out; no name clashes in the combined GH source; a foreign build, another file with the same ABI and another ABI are refused; native summaries carry a complete split; stream pieces never exceed the streaming wall; durations never use time.time()"
+    },
+    "annual_rule_qualified_output": {
+      "status": "PASS",
+      "date": "2026-11-25",
+      "scope": "rebuilt Annual instantiated in Rhino; Params.Output contains rule_qualified_minutes; workflow test asserts alignment with values and subset relation"
+    },
+    "triangle_groups": {
+      "status": "PASS",
+      "tests": 13,
+      "date": "2026-11-25",
+      "scope": "bucketed triangle groups equal the first-match definition; planar meshes group exactly as the face-level rule did; tolerances unchanged; planar, slightly and strongly warped walls; warped wall equals an independent facet-specular reference; two-bounce paths through warped mirrors equal an independent reference; quads split like MeshFaces.ConvertQuadsToTriangles (600 random, 3 ties); GPU equals CPU record by record on 3692 warped targets in batches of 97; exact hits on a shared edge recorded as ties"
+    },
+    "quad_split": {
+      "status": "PASS",
+      "rule": "shorter diagonal, A-C on an exact tie, compared in double precision",
+      "rhino_rule_measured": "4000 random quads: shorter diagonal 4000/4000; smaller dihedral 3255/4000; smaller area sum 3417/4000",
+      "random_quads_in_test": 600,
+      "strictly_equal": 326,
+      "near_ties_within_vertex_precision": 274,
+      "near_ties_differing_from_rhino": 0,
+      "exact_ties": 3
+    },
+    "warped_component_equivalence": {
+      "status": "PASS",
+      "date": "2026-11-25",
+      "scope": "rebuilt Solver + Annual on 16 warped quads, 5 detectors, 60 minutes, batch_rays_=7: quads as given and the same mesh triangulated in Rhino give the same 42 paths, 42 events and annual outputs on GPU and CPU"
+    }
+  },
+  "cpu_time_event_targeting_regression": {
+    "status": "PASS",
+    "suites": 17,
+    "tests": "99 named test_* cases plus the refine suite (2 scenarios) and the targeting script suite (5 checks)",
+    "correction": "the 2026-11-23 entry said 16 suites and 44 new tests; it was 15 suites and 35 new tests",
+    "scope": "single-threaded correctness, not a benchmark"
+  },
+  "performance_measurements": {
+    "status": "withdrawn 2026-11-24",
+    "note": "The 2026-11-23 stage split of a 4-detector synthetic scene measured durations with time.time() (about 1 ms steps in Rhino) and labelled the whole native call as GPU tracing; target direction generation was never measured. Its numbers and the resulting 'do not pursue 3.3' decision are withdrawn."
+  },
+  "scope": "Small deterministic correctness, loading, GH workflow and one synthetic-scene timing split; no million-ray, real-model, full-year one-minute, or performance benchmark.",
+  "known_limits": [
+    "ResultStore is currently in-memory and does not persist across Rhino restarts",
+    "GH GPU trace is synchronous and cannot respond to ESC during the native call",
+    "Native scene revision changes currently rebuild the resident scene; material-only buffer and transform-only TLAS updates are not implemented",
+    "Acceleration-structure compaction (RTXMU-style) is not implemented",
+    "Sensor-mesh face-order checking reports centroid-offset diagnostics instead of enforcing coincidence",
+    "Each native target call covers one (detector, sequence, 1024-minute block) and issues 7 GPU submissions; its cost is mostly fixed overhead",
+    "Target directions are generated in Python once per detector x sequence x time",
+    "The HOY reader scans the solar catalog and the HOY list linearly per request",
+    "The legacy detailed CPU/GPU components have no timing instrumentation and still measure with time.time()",
+    "Dispatch and readback are separate submissions; single-command-buffer dispatch+copy fusion is not implemented",
+    "Triangles whose normals differ by less than about 0.08 degrees share one plane group, so on warped surfaces an accepted path can miss the sun centre by up to about 0.16 deg (0.090 deg measured); planar meshes are exact",
+    "An exact hit on the edge two triangles share is attributed to either triangle by floating-point rounding; CPU and GPU can then report different faces (10-15 of 1128-1755 targets in a symmetric test; the same instants were found by both)",
+    "On warped surfaces sequences of two or more reflections still depend on the coarse samples crossing the right triangles",
+    "The legacy detailed CPU/GPU user objects were not rebuilt and still embed the 2026-11-23 code without triangle-level grouping"
+  ],
+  "synthetic_timing_cases": {
+    "scope": "synthetic scenes through the real Solver, Annual and HOY components; not a real-model benchmark; records in flare/tests/timing_samples/",
+    "s1_full_year_noon_hour": {
+      "detectors": 20,
+      "sequences": 7,
+      "catalog_samples": 21900,
+      "target_rays": 1752000,
+      "events": 156600,
+      "solver_wall_seconds": 27.69,
+      "unattributed_seconds": 0.015,
+      "stages_seconds": {
+        "target_generate": 15.78,
+        "target_native": 5.53,
+        "acceptance": 1.59,
+        "target_pack": 1.09,
+        "events": 1.01,
+        "target_decode": 0.86,
+        "catalog": 0.52,
+        "target_collect": 0.49,
+        "target_overhead": 0.48,
+        "engine_init": 0.15
+      },
+      "native_calls": 1760,
+      "gpu_submissions": 12320,
+      "gpu_dispatch_seconds": 0.37,
+      "esc_polls": 24982,
+      "esc_poll_seconds": 0.54,
+      "annual_seconds": 0.07,
+      "hoy_seconds_8760_hoys": 15.29,
+      "working_set_delta_mb": 501
+    },
+    "s2_full_year_all_hours": {
+      "detectors": 4,
+      "sequences": 7,
+      "catalog_samples": 263523,
+      "target_rays": 3997748,
+      "events": 330530,
+      "solver_wall_seconds": 73.62,
+      "unattributed_seconds": 0.047,
+      "stages_seconds": {
+        "target_generate": 35.72,
+        "target_native": 15.64,
+        "catalog": 10.19,
+        "events": 3.09,
+        "acceptance": 2.7,
+        "target_pack": 2.39,
+        "target_decode": 1.23,
+        "target_overhead": 1.15,
+        "target_collect": 1.01,
+        "engine_init": 0.16
+      },
+      "native_calls": 5880,
+      "gpu_submissions": 41160,
+      "gpu_dispatch_seconds": 1.06,
+      "esc_polls": 532826,
+      "esc_poll_seconds": 3.32,
+      "annual_seconds": 0.15,
+      "hoy_seconds_8760_hoys": 160.64,
+      "working_set_delta_mb": 976
+    },
+    "unit_costs": {
+      "target_direction_generation_us_per_detector_sequence_time": "4.8-5.1",
+      "native_call_ms_per_call": "2.7-3.1 (7 GPU submissions each; dispatch about 0.2 ms)",
+      "catalog_us_per_requested_minute": "19-24",
+      "target_pack_us_per_ray": 0.6,
+      "event_build_us_per_event": "6.5-9.4"
+    }
+  },
+  "errata_20261124": [
+    "HOY range: the 2026-11-23 phase-4 change bounded HOYs by the last sun-up catalog sample, so a full-year HOY list raised an error; now bounded by the analysis calendar year",
+    "run_id depends on the Rhino document's model absolute tolerance (it enters the scene fingerprint and the ray epsilon)",
+    "Grasshopper solves the component twice per solution; the second pass is a cache hit",
+    "Timing logs are written to D:\\Flare\\.runs\timing unless FLARE_TIMING=0",
+    "Annual rule_qualified_minutes: computed since 2026-11-23 but never registered as a component output pin; added 2026-11-25 (Annual rebuilt; Solver and HOY untouched); the GH workflow test now asserts the pin exists"
+  ],
+  "native_module_sha256": "4f9d332e95d6253f2c430824554eb104cbec49165bfece2226abfafc9a04cdc5",
+  "errata_20261125": [
+    "Native target acceptance (v7 and earlier): expected_meta offsets were absolute for the whole call while each batch only carried its own slice of expected_flat, so from the second batch on the shader read past its buffer; valid paths beyond the first batch were dropped and mismatches could pass (750 targets: batch 97 -> 0 of 15 accepted, batch 128 -> 14, single batch -> 15). Fixed in Rust; module v8",
+    "load_engine compared only FLARE_ABI, so a session that had v7 loaded kept using it after the component was updated to v8 (same ABI). It now compares the loaded file and asks for a restart",
+    "Warped quads were skipped as reflectors; since 2026-11-25 every quad is split along its shorter diagonal, as Rhino does, and solved triangle by triangle with original face numbers (user-approved semantic change)"
+  ]
+}

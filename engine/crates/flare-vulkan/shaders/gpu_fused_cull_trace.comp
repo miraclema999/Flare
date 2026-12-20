@@ -1,0 +1,438 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
+// 1.5.0 Stage 2: fused cull + trace, dispatched indirectly over the Stage 1
+// worklist. One workgroup == one worklist item (one (detector, sequence) pair
+// and up to 64 instants); every lane shares the same origin, axis and plane
+// group, so the ray-query packet stays coherent.
+//
+// The path logic is the same as `target_paths_compact.comp`; the differences
+// are the inline target (detector + f32 reflection chain instead of an uploaded
+// TargetRay), the on-device expected sequence (`sequence_steps` instead of
+// `expected_flat`), and the wide solar-disk acceptance window (radius + 1e-4
+// rad) that Stage 3 tightens in f64.
+
+layout(local_size_x = 64) in;
+
+layout(push_constant, scalar) uniform Uniforms {
+    uint face_stride;
+    uint max_bounces;
+    uint active_mask;
+    uint out_cap;
+    float min_throughput;
+    float epsilon;
+    float disk_radians;
+    float bary_epsilon;
+    // 1.6.0 G16-07: 1e-7 by default; FLARE_GPU_STRICT_DENOM=1 lowers it to the
+    // CPU's 1e-12 so the two "wide-in" exceptions can be quantified.
+    float denominator_epsilon;
+    // 1.9.0: 0 = 1.8.0 centroid-only window; otherwise unmerged triangles use
+    // the `2 beta + 1e-4 rad` wide-in window and Stage 3 decides the fill.
+    uint fine_mode;
+    // 1.9.0: automatic cutoff `Omega <= fine_ratio * Omega_sun`.
+    float fine_ratio;
+} uniforms;
+
+// uvec4 per item: (detector_local, sequence, (triangle << 7) | time_count,
+// time_start). Stage 1 emits one item per CSR tile of a triangle rectangle;
+// the 64 lanes then run the reflection chain, the filters and the conservative
+// Moller test in registers, and only the survivors touch the ray-query unit.
+layout(set=0,binding=0,scalar) readonly buffer Worklist { uvec4 values[]; } worklist;
+// 3 vec4 per triangle (a, b, c): the conservative Moller test the CPU cull runs
+// before a candidate is ever traced.
+layout(set=0,binding=1,scalar) readonly buffer Triangles { vec4 values[]; } triangles;
+// Sky grid CSR: 360 * 90 cells + 1 offsets, then the time indices.
+layout(set=0,binding=2,scalar) readonly buffer SkyOffsets { uint values[]; } sky_offsets;
+layout(set=0,binding=3,scalar) readonly buffer SkyTimes { uint values[]; } sky_times;
+// vec4 per instant: (direction.xyz, dni_lux).
+layout(set=0,binding=4,scalar) readonly buffer SunDirs { vec4 values[]; } sun_dirs;
+// 2 vec4 per detector: (position, max_distance), (axis, 0).
+layout(set=0,binding=5,scalar) readonly buffer Detectors { vec4 values[]; } detectors;
+// 2 vec4 per group: representative point, unit normal.
+layout(set=0,binding=6,scalar) readonly buffer GroupPlanes { vec4 values[]; } group_planes;
+// uvec4 per sequence: (steps_offset, length, first_group, 0).
+layout(set=0,binding=7,scalar) readonly buffer SequenceMeta { uvec4 values[]; } sequence_meta;
+// vec4 per step: (normal.xyz, uintBitsToFloat(group_id)).
+layout(set=0,binding=8,scalar) readonly buffer SequenceSteps { vec4 values[]; } sequence_steps;
+layout(set=0,binding=9,scalar) readonly buffer Metadata { InstanceMetadata values[]; } metadata;
+layout(set=0,binding=10,scalar) readonly buffer TriangleMaterials { uint values[]; } triangle_materials;
+layout(set=0,binding=11,scalar) readonly buffer TriangleFaces { uint values[]; } triangle_faces;
+layout(set=0,binding=12,scalar) readonly buffer Materials { Material values[]; } materials;
+layout(set=0,binding=13,scalar) readonly buffer TriangleNormals { vec3 values[]; } triangle_normals;
+layout(set=0,binding=14,scalar) readonly buffer NormalTransforms { NormalTransform values[]; } normal_transforms;
+layout(set=0,binding=15,scalar) readonly buffer FaceGroups { uint values[]; } face_groups;
+
+// 64 B per accepted event (the escape direction lets Stage 3 rebuild the exact
+// f64 angle_error column without re-tracing).
+struct GpuCullEvent {
+    uvec4 header;   // detector_local, time_index, sequence_index, hit_count
+    vec4 path;      // first_hit_distance, throughput, 0, 0
+    uvec4 faces;    // hit faces 0..3
+    vec4 escape;    // escape_direction.xyz, 0
+};
+
+// 1 per triangle: 1 when its plane group holds exactly one triangle (never
+// coplanar-merged). Stage 2 only widens the solar-disk window for these.
+layout(set=0,binding=16,scalar) readonly buffer FineFlags { uint values[]; } fine_flags;
+
+layout(set=0,binding=17,scalar) writeonly buffer OutEvents { GpuCullEvent values[]; } out_events;
+// values[0] = (item_count, item_overflow, out_count, out_overflow);
+// values[1] = the indirect dispatch command (x, y workgroups);
+// values[2] = (times_count, times_overflow, trace_candidates, ray_queries).
+layout(set=0,binding=18,scalar) buffer Control { uvec4 values[8]; } control;
+// The acceleration structure must stay the last descriptor: the host binds it
+// at `buffers.len()`.
+layout(set=0,binding=19) uniform accelerationStructureEXT scene_as;
+
+const uint LOCAL_FACES = 4u;
+
+shared uint wg_count;
+shared uint wg_base;
+shared uint wg_trace;
+shared uint wg_rays;
+
+// Conservative two-sided Moller-Trumbore, identical to flare-core::intersects
+// with the positive barycentric slack that only widens acceptance.
+bool md_triangle_hit(vec3 origin, vec3 direction, vec3 first, vec3 second,
+                     vec3 third, float epsilon) {
+    vec3 edge_one = second - first;
+    vec3 edge_two = third - first;
+    vec3 pvec = cross(direction, edge_two);
+    float determinant = dot(edge_one, pvec);
+    if (abs(determinant) < 1.0e-18) {
+        return false;
+    }
+    float inverse = 1.0 / determinant;
+    vec3 offset = origin - first;
+    float u = inverse * dot(offset, pvec);
+    if (u < -epsilon || u > 1.0 + epsilon) {
+        return false;
+    }
+    vec3 qvec = cross(offset, edge_one);
+    float v = inverse * dot(direction, qvec);
+    if (v < -epsilon || u + v > 1.0 + epsilon) {
+        return false;
+    }
+    return inverse * dot(edge_two, qvec) > 0.0;
+}
+
+// 1.9.0: exact Oosterom-Strackee solid angle, matching flare-core. Used only
+// to decide whether the automatic fine-facet branch applies; Stage 3 repeats
+// the decision in f64.
+float triangle_omega(vec3 p, vec3 v0, vec3 v1, vec3 v2) {
+    vec3 a = v0 - p;
+    vec3 b = v1 - p;
+    vec3 c = v2 - p;
+    if (length(a) < 1.0e-6 || length(b) < 1.0e-6 || length(c) < 1.0e-6) {
+        return 0.0;
+    }
+    a = normalize(a);
+    b = normalize(b);
+    c = normalize(c);
+    float numerator = abs(dot(a, cross(b, c)));
+    float denominator = 1.0 + dot(a, b) + dot(b, c) + dot(c, a);
+    return 2.0 * atan(numerator, denominator);
+}
+
+// 1.9.0: angular radius of the triangle's circumscribed sphere around its
+// centroid, `beta = asin(min(1, R/d))`. Mirrors flare-core's
+// `triangle_angular_radius` so Stage 2 and Stage 3 agree on the bound.
+float triangle_angular_radius(vec3 p, vec3 v0, vec3 v1, vec3 v2) {
+    vec3 middle = (v0 + v1 + v2) / 3.0;
+    float distance = length(middle - p);
+    if (!(distance > 1.0e-9)) {
+        return 0.0;
+    }
+    float radius = max(length(v0 - middle),
+        max(length(v1 - middle), length(v2 - middle)));
+    return asin(clamp(radius / distance, 0.0, 1.0));
+}
+
+void main() {
+    uint lane = gl_LocalInvocationIndex;
+    uvec4 dispatch = control.values[1];
+    uint item_index = gl_WorkGroupID.y * dispatch.x + gl_WorkGroupID.x;
+    if (item_index >= control.values[0].x) {
+        // Last indirect row is padded to a full groups_x; every lane in this
+        // workgroup returns together before any barrier.
+        return;
+    }
+    if (lane == 0u) {
+        wg_count = 0u;
+        wg_trace = 0u;
+        wg_rays = 0u;
+    }
+    barrier();
+
+    uvec4 item = worklist.values[item_index];
+    uint detector_local = item.x;
+    // Scheme C2 items set bit 31 of item.y and carry no triangle index:
+    // item.z is the lane count and item.w the sky_times start. Legacy items
+    // keep the original (triangle << 7) | time_count encoding.
+    bool c2_item = (item.y & 0x80000000u) != 0u;
+    uint sequence_index = item.y & 0x7fffffffu;
+    uint triangle_index = c2_item ? 0u : (item.z >> 7u);
+    uint lane_count = item.z & 0x7Fu;
+    uint time_start = item.w;
+
+    bool valid = lane < lane_count;
+    uint time_index = 0u;
+    vec3 escape_direction = vec3(0.0);
+    float throughput = 0.0;
+    uint hit_count = 0u;
+    float first_hit_distance = 0.0;
+    uint faces[LOCAL_FACES] = uint[LOCAL_FACES](0u, 0u, 0u, 0u);
+    uint local_slot = 0u;
+    bool emit = false;
+    bool fine_path = false;
+    uint local_trace = 0u;
+    uint local_rays = 0u;
+    uint first_group = 0u;
+    vec3 trace_origin = vec3(0.0);
+    vec3 trace_direction = vec3(0.0);
+
+    if (valid) {
+        time_index = sky_times.values[time_start + lane];
+        vec3 sun = sun_dirs.values[time_index].xyz;
+        vec3 origin = detectors.values[detector_local * 2u].xyz;
+        vec3 axis = detectors.values[detector_local * 2u + 1u].xyz;
+
+        uvec4 meta = sequence_meta.values[sequence_index];
+        uint steps_offset = meta.x;
+        uint step_count = meta.y;
+        first_group = meta.z;
+        vec3 plane_point = group_planes.values[first_group * 2u].xyz;
+        vec3 plane_normal = group_planes.values[first_group * 2u + 1u].xyz;
+        float signed_distance = dot(plane_point - origin, plane_normal);
+
+        // Register-only reflection chain, the three cheap rejects and the
+        // conservative Moller test against this item's own triangle. Only the
+        // survivors touch the ray-query unit; nothing here needs a local array.
+        //
+        // 1.9.0: for an unmerged fine facet the candidate ray is aimed at the
+        // facet centroid instead of the group's single specular direction.
+        // A planar group has exactly one point that reflects the sun centre to
+        // the eye; neighbouring fine facets can still catch part of the solar
+        // disk, and only a per-facet view ray reaches them.
+        bool eligible = false;
+        vec3 direction = sun;
+        if (step_count > 0u && step_count <= LOCAL_FACES
+                && signed_distance != 0.0) {
+            vec3 first = vec3(0.0);
+            vec3 second = vec3(0.0);
+            vec3 third = vec3(0.0);
+            if (!c2_item) {
+                first = triangles.values[triangle_index * 3u].xyz;
+                second = triangles.values[triangle_index * 3u + 1u].xyz;
+                third = triangles.values[triangle_index * 3u + 2u].xyz;
+                // Only a facet no larger than `fine_ratio * Omega_sun` gets
+                // the per-facet view ray; a coarser facet keeps the exact
+                // specular direction so 1.8.0 large-panel behaviour stays.
+                if (uniforms.fine_mode != 0u
+                        && fine_flags.values[triangle_index] == 1u) {
+                    float omega_sun = 6.283185307179586
+                        * (1.0 - cos(uniforms.disk_radians));
+                    float omega = triangle_omega(origin, first, second, third);
+                    fine_path = omega_sun > 0.0
+                        && omega <= uniforms.fine_ratio * omega_sun;
+                }
+            }
+            if (fine_path) {
+                vec3 toward = (first + second + third) / 3.0 - origin;
+                float toward_length = length(toward);
+                direction = toward_length > 1.0e-15
+                    ? toward / toward_length
+                    : vec3(0.0);
+            } else {
+                for (uint step = step_count; step > 0u; --step) {
+                    vec3 normal = sequence_steps.values[steps_offset + step - 1u].xyz;
+                    direction = direction - 2.0 * dot(direction, normal) * normal;
+                }
+            }
+            float direction_length = length(direction);
+            if (direction_length > 1.0e-15) {
+                direction = direction / direction_length;
+                float denominator = dot(direction, plane_normal);
+                eligible = dot(direction, axis) >= -1.0e-4
+                    && abs(denominator) > uniforms.denominator_epsilon
+                    && signed_distance / denominator > uniforms.epsilon;
+                if (eligible && !c2_item) {
+                    eligible = md_triangle_hit(
+                        origin, direction, first, second, third,
+                        uniforms.bary_epsilon);
+                }
+                if (eligible) {
+                    trace_origin = origin;
+                    trace_direction = direction;
+                }
+            }
+        }
+
+        if (eligible) {
+            local_trace = 1u;
+            throughput = 1.0;
+            uint status = STATUS_INVALID_REFLECTION;
+            uint bounce_count = 0u;
+            for (uint step = 0u; step < uniforms.face_stride; ++step) {
+                local_rays += 1u;
+                vec3 start = origin + direction * uniforms.epsilon;
+                rayQueryEXT query;
+                rayQueryInitializeEXT(
+                    query, scene_as, gl_RayFlagsOpaqueEXT, uniforms.active_mask,
+                    start, 0.0, direction, 1e30);
+                while (rayQueryProceedEXT(query)) {}
+                if (rayQueryGetIntersectionTypeEXT(query, true)
+                        == gl_RayQueryCommittedIntersectionNoneEXT) {
+                    status = STATUS_ESCAPED;
+                    escape_direction = direction;
+                    break;
+                }
+                float distance = rayQueryGetIntersectionTEXT(query, true);
+                if (distance <= 1e-9) {
+                    status = STATUS_ESCAPED;
+                    escape_direction = direction;
+                    break;
+                }
+                if (hit_count == 0u) first_hit_distance = distance + uniforms.epsilon;
+                uint instance_index =
+                    rayQueryGetIntersectionInstanceCustomIndexEXT(query, true);
+                uint triangle = metadata.values[instance_index].material_offset
+                    + rayQueryGetIntersectionPrimitiveIndexEXT(query, true);
+                if (hit_count == 0u && c2_item) {
+                    // C2 removed the per-triangle prefilter, so restore the
+                    // original Moller qualification on the real first-hit
+                    // triangle using the original origin and first segment
+                    // direction. The identity-face scope also requires the
+                    // hit to belong to the sequence's first plane group.
+                    bool first_hit_valid =
+                        face_groups.values[triangle] == first_group;
+                    if (first_hit_valid) {
+                        vec3 v0 = triangles.values[triangle * 3u].xyz;
+                        vec3 v1 = triangles.values[triangle * 3u + 1u].xyz;
+                        vec3 v2 = triangles.values[triangle * 3u + 2u].xyz;
+                        first_hit_valid = md_triangle_hit(
+                            trace_origin, trace_direction, v0, v1, v2,
+                            uniforms.bary_epsilon);
+                    }
+                    if (!first_hit_valid) {
+                        status = STATUS_INVALID_REFLECTION;
+                        break;
+                    }
+                }
+                if (hit_count < LOCAL_FACES) {
+                    faces[hit_count] = triangle_faces.values[triangle];
+                }
+                hit_count += 1u;
+                if (bounce_count >= uniforms.max_bounces) {
+                    status = STATUS_MAX_BOUNCES;
+                    break;
+                }
+                Material material = materials.values[triangle_materials.values[triangle]];
+                vec3 normal = transform_normal(
+                    triangle_normals.values[triangle],
+                    normal_transforms.values[instance_index]);
+                if (dot(normal, direction) > 0.0) normal = -normal;
+                float reflectance = material_reflectance(material, dot(direction, normal));
+                throughput *= reflectance;
+                if (throughput < uniforms.min_throughput) {
+                    status = STATUS_BELOW_THRESHOLD;
+                    break;
+                }
+                float surface_offset = max(uniforms.epsilon, distance * 1e-4);
+                origin = start + direction * distance + normal * surface_offset;
+                vec3 reflected = reflect(direction, normal);
+                if (isnan(reflected.x) || isnan(reflected.y) || isnan(reflected.z)
+                        || isinf(reflected.x) || isinf(reflected.y) || isinf(reflected.z)
+                        || dot(reflected, reflected) <= 0.0) {
+                    status = STATUS_INVALID_REFLECTION;
+                    break;
+                }
+                direction = normalize(reflected);
+                bounce_count += 1u;
+            }
+
+            if (status == STATUS_ESCAPED && hit_count > 0u
+                    && hit_count <= uniforms.face_stride
+                    && hit_count == step_count
+                    // 1.9.0: in fine-facet mode the ray must have hit this
+                    // worklist item's own triangle. Coplanar neighbours can
+                    // share the same Moller pass on an edge and would otherwise
+                    // emit the same (detector, sequence, time) event several
+                    // times. Legacy mode keeps the 1.8.0 set exactly.
+                    && (uniforms.fine_mode == 0u
+                        || c2_item
+                        || faces[0] == triangle_faces.values[triangle_index])) {
+                bool matched = true;
+                for (uint index = 0u; index < hit_count; ++index) {
+                    uint group =
+                        floatBitsToUint(sequence_steps.values[steps_offset + index].w);
+                    if (face_groups.values[faces[index]] != group) {
+                        matched = false;
+                        break;
+                    }
+                }
+                if (matched) {
+                    // Wide-in solar-disk window; Stage 3 re-checks in f64.
+                    float cosine = clamp(dot(escape_direction, sun), -1.0, 1.0);
+                    float window = uniforms.disk_radians;
+                    // 1.9.0: only an unmerged first-hit facet gets the `2 beta`
+                    // conservation bound; merged patches keep the 1.8.0 window.
+                    if (fine_path) {
+                        vec3 v0 = triangles.values[faces[0] * 3u].xyz;
+                        vec3 v1 = triangles.values[faces[0] * 3u + 1u].xyz;
+                        vec3 v2 = triangles.values[faces[0] * 3u + 2u].xyz;
+                        // Review §6.4: Stage 3 prepares the fine-facet cone
+                        // from the detector position, not the latest traced
+                        // bounce origin. Use trace_origin (set before tracing).
+                        window += 2.0 * triangle_angular_radius(
+                            trace_origin, v0, v1, v2);
+                    }
+                    if (acos(cosine) <= window + 1.0e-4) {
+                        local_slot = atomicAdd(wg_count, 1u);
+                        emit = true;
+                    }
+                }
+            }
+        }
+    }
+    if (local_trace != 0u) {
+        atomicAdd(wg_trace, local_trace);
+    }
+    if (local_rays != 0u) {
+        atomicAdd(wg_rays, local_rays);
+    }
+    barrier();
+    if (lane == 0u) {
+        wg_base = atomicAdd(control.values[0].z, wg_count);
+        // Skip the global atomics for all-empty workgroups; the legacy
+        // per-triangle worklist has millions of them.
+        if (wg_trace != 0u) {
+            uint old = atomicAdd(control.values[2].z, wg_trace);
+            if (old > 0xFFFFFFFFu - wg_trace) {
+                atomicAdd(control.values[6].x, 1u);
+            }
+        }
+        if (wg_rays != 0u) {
+            uint old = atomicAdd(control.values[2].w, wg_rays);
+            if (old > 0xFFFFFFFFu - wg_rays) {
+                atomicAdd(control.values[6].y, 1u);
+            }
+        }
+    }
+    barrier();
+    if (emit) {
+        uint slot = wg_base + local_slot;
+        if (slot >= uniforms.out_cap) {
+            atomicExchange(control.values[0].w, 1u);
+        } else {
+            GpuCullEvent event;
+            event.header = uvec4(detector_local, time_index, sequence_index, hit_count);
+            event.path = vec4(first_hit_distance, throughput, 0.0, 0.0);
+            event.faces = uvec4(faces[0], faces[1], faces[2], faces[3]);
+            event.escape = vec4(escape_direction, 0.0);
+            out_events.values[slot] = event;
+        }
+    }
+}

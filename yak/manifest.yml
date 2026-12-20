@@ -1,0 +1,324 @@
+name: Flare
+version: 1.12.6
+authors:
+  - "Chenlong Ma <miraclema999@gmail.com>"
+description: >
+  GPU reverse-ray-traced reflected glare analysis for Grasshopper on Rhino 8 and Rhino 9.
+  One solve per scene and solar catalog feeds the annual, hour-of-year,
+  per-minute, per-face and per-instant queries (Solver + Annual + HOY +
+  Minute Series + Face Luminance + Face Glare + Solar Time Index) plus the
+  CIE 146:2002 disability-glare battery (Lv, TI, reflected irradiance,
+  direct-sun exemption, Holladay/Hassall 1991) and the real-time Reflected Sky
+  Disc (single-point Oklch time/season sun-path diagram, no solver run needed)
+  with its screen-locked Sky Disc Viewer and 3D Sky Dome Viewer batteries. Face
+  maps can paint the true solar-disk footprint (disk_integration_) and the
+  instant reader can draw the detector -> reflection -> sun rays. The 1.7.1
+  compliance set adds the CN 2001 24-solar-term period, CN / Shanghai 2024 /
+  German LAI Annual rule sets and true solar time (AT). The 1.7.2 material
+  set adds fresnel_schlick|F0 for coated low-e / solar-control glazing
+  (nominal normal reflectance plus the grazing-angle rise). The 1.7.3 native
+  readers add 100% geometry metrics (bounce/negative-elevation/patch panels,
+  FBA L_spec, S3 no-exempt durations) and a time_stride for Annual/Disability.
+  1.7.4 fixes the strided Annual day bucketing: the effective-step snap now
+  stops at night/day gaps, so max_daily_minutes cannot merge several days.
+  1.8.0 upgrades the O(D) summary to the full city-scale path: geometry metrics,
+  all four Annual standards and seven canonical Disability presets (CIE 146 age
+  20/40/60 at Lb 1000, CIE 40 no-exempt, Holladay 40, CIE 40 at Lb 5) are
+  aggregated per detector chunk, with automatic summary switching above 5,000
+  detectors, explicit result release and degenerate-face tolerance.
+  1.9.0 adds fine-facet solid-angle conservation for curved curtain walls:
+  every unmerged triangle is accepted with a conservative 2*beta solar-disk
+  window and its fill is the exact conserved fraction min(1, c*Omega/Omega_sun)
+  instead of the centroid-only patch fill, so L08/L10 no longer collapse as
+  the facade is tessellated. New Settings port curved_fine_facet_ (default on;
+  off reproduces 1.8.0 exactly).
+  1.9.2 added the in-process group-minute export: FlareReaders.ExportGroupMinutes
+  streams sparse physical-group x calendar-minute rows (Lv 20/40/60, Holladay,
+  reflected irradiance, L_spec, S1-S4 counts) and ExportCalendarDaylightMask
+  writes the 365 x 1,440 solar-calendar denominator table. The companion
+  `flare-export` Python package materialises dense tables offline.
+  1.9.3 makes the sparse spool compressed by default: a .csv output path is
+  written as .csv.gz and the actual path is returned; CompressSparse=false
+  restores plain CSV. `flare-export convert --remove-source` deletes the
+  compressed spool after a successful Parquet conversion. No optical,
+  S1-S4 or group-aggregation semantics changed.
+  1.9.4 adds event-level apparent-solar-time (AT) group-minute bins: pass
+  GroupMinuteOptions.TimeBasis=1 and the row date/hour/minute/minute_of_day
+  are AT; ExportCalendarDaylightMask(runId,path,1) writes the matching AT
+  mask with 15*(AT/60-12). The native solver and S1-S4 thresholds are
+  unchanged. TimeBasis=2 retains the local-standard behavior.
+  1.9.5 upgrades the reflected-sky probe: a new deg45 input keeps only the
+  0-45 deg CN window-glare band (continuous duration not applied) and turns
+  the rest grey; subdiv_deg_ now accepts 0.5-10 deg with a depth-7 cap for
+  higher accuracy, while the dome viewer's tracking rays are sampled from the
+  original face contours (all outer corners included) with a new ray_density_
+  control, so they no longer move with subdiv_deg_.
+  1.9.6 fixes deg45 to use the actual hit-point -> detector incoming elevation
+  (0-45 deg), not the reflected sky direction. Grey reflections stay visible
+  on the facade; show_grey_ now controls grey dome fragments and grey rays
+  per sample, so the grey set expands with the CN filter.
+  1.9.7 samples tracking rays per connected coloured/grey filled region instead
+  of per source face: ray_density_ defaults to 0 (simplified region-contour
+  corners), 1 means one area-centroid ray, and n >= 2 means n approximately
+  uniform samples within each region. Small patches inside large faces are no
+  longer missed, and grey-region rays follow show_grey_.
+  1.9.8 corrects the Shanghai sensitive-building S2 rule: failure is the OR of
+  a duration over 30 min and any luminance-tier violation. Luminance tiers use
+  the detector -> first-hit elevation, not the view angle. A new additive
+  FlareAnnualS2BuffersV1 / flare_annual_s2_v1 reports time_fail,
+  luminance_fail, pass and separate peak fields; the legacy Annual buffers
+  and core ABI 4 are unchanged. Old S2 results must be recomputed.
+  1.10.0 implements the R3 correctness programme: safe GGX face maps and
+  candidate validation, structural event identity across GPU shards, driver
+  first-hit distances beyond 100 m, S3 without the CN elevation cap, clipped
+  integer-microsecond coverage and per-instant raw/net/exempt aggregation.
+  Independent AT catalogs, Summary S2, receiver_normal projection and an
+  independent Holladay moment are included. The new group-minute v2 schema
+  adds per-instant peaks/means, coverage status and NaN-for-missing semantics;
+  the v1 50-column schema and core ABI 4 remain unchanged.
+  1.11.0 closes the R3 programme. A bounded, opt-in diagnostic sampler exposes
+  generated/valid/unique/disk/stored counters and per-event trace evidence
+  (FLARE_TRACE_SAMPLE*; off by default). A versioned
+  flare_annual_assessment_v1 reader returns rule version 1.11.0-r3,
+  applicability, coverage and verdict states, Full/Summary S2 evidence (two
+  elevation peaks, worst B/limit event, source face and contiguous window) and
+  accepted/retained accounting; Annual appends 27 scalar outputs after the
+  existing 26 without moving old pins. Settings gains a trailing
+  adaptive_rounds_ input (default 0, 0-4): independent supplemental direction
+  batches, a stable/incomplete status and small-face probes while the baseline
+  sequences and disabled RunId stay bit-compatible. Group-minute v2 exports now
+  write a catalog-coverage sidecar and run manifest; Python distinguishes
+  unselected, missing, computed-zero and rough-only states. T16 also fixed an
+  f32 endpoint self-occlusion in the rough visibility pass that silently
+  dropped 1-2% of facet energy, and the exact 10 degree sun-mask boundary is
+  now orientation-independent.
+  1.11.1 allows summary_only_ and curved_fine_facet_ to run together. The C#
+  force-Full guard is removed; the native O(D) path keeps the fine fill and
+  returns per-detector/target annual aggregates. Summary+fine is aggregate-only
+  (no per-event paths, full segment lists, group-minute export, shared-target
+  evidence, custom Disability presets or time_stride>1); retain_candidates=1
+  still switches to Full. A visible Warning and report lines mark the actual
+  storage and fine modes. Rule version remains 1.11.0-r3; core ABI 4 is
+  unchanged.
+  1.11.2 fixes catalog coverage on phase-shifted apparent-solar-time grids.
+  catalog_coverage_interval no longer clips a sample at the local clock hour
+  when the next selected sample already bounds its nominal interval, so AT
+  catalogs no longer insert a sub-minute gap at every local hour. Continuous
+  S1/S2 runs, Annual/Disability duration sums and the catalog-coverage sidecar
+  now use the actual next-sample coverage again; fractional-step hour-restart
+  clipping is unchanged. Rule version 1.11.0-r3 and core ABI 4 are unchanged.
+  1.11.3 adds a true strided exploratory Annual/S2/S3 read path. The public
+  FlareReaders.ReadAnnualWithStandardStrided remains the formal stride-1
+  compliance reader and rejects timeStride > 1; the new
+  ReadAnnualWithStandardExploratoryStrided applies time_idx % stride == 0 to
+  the Full EventStore and recomputes Annual, S2 (including peaks/evidence) and
+  S3 duration fields from that selected subset. Assessment metadata reports
+  RequestedTimeStride == EffectiveTimeStride == stride on Full runs; Summary
+  still rejects stride > 1. Rule version 1.11.0-r3 and core ABI 4 are
+  unchanged.
+  1.11.4 fixes the per-chunk face-map bottleneck in streaming solves. Stage 3
+  and the CPU path now allocate a chunk-local face map and merge only the
+  chunk's detector rows into the global map instead of zeroing and scanning
+  the full D x F map for every 64-detector chunk (the 54,594 x 89,316 case
+  previously touched ~4.88 billion cells per chunk). Pending face events use
+  inline fixed-size hit arrays and Stage 3 sorts GPU events in place; GPU
+  face-map painting resolves the legacy -1 accept-limit sentinel the same way
+  as acceptance. Rule version 1.11.0-r3 and core ABI 4 are unchanged.
+  1.12.1 fixes four correctness gaps and cuts the CPU Stage 3/accept path.
+  Summary-only S2 worst-event detector ids are restored to global ids, and
+  skipped detectors are initialized as explicit no-event rows instead of being
+  read as S2 failures (coverage incomplete still yields UNKNOWN). Empty
+  receiver_normals_ now materializes each detector's axis fallback, so
+  projected irradiance is available in Full and Summary and matches the cache
+  key. GPU solves now populate max_angle_error and expose an additive
+  flare_events_stats_availability_v1 mask that marks the GPU status/sequence
+  count fields as not collected instead of printing misleading zeros.
+  Performance work removes per-shard full accept validation, adds the
+  no-duplicate Stage 3 dedup ownership fast path, chunked single-capacity
+  event merging, compact 4-byte pending face indices with parallel painting,
+  bucket-parallel event sorting, cached detector/fine-facet geometry, parallel
+  S2 evidence reduction and single-pass/detector-sorted event indexing.
+  Rule version 1.11.0-r3 and core ABI 4 are unchanged.
+  1.12.0 redesigns the C# compliance UI (unreleased plugin; old Flare Annual
+  Glare and Flare Disability Glare batteries are removed): seven focused S
+  batteries (Flare S1 Window, Flare S1/S2 Road, Flare S2 Window, Flare S3
+  Window, Flare S3 Road, Flare S4 Window, Flare S4 Road), a shared
+  Flare Annual Basis and a detail Flare S2 Evidence battery. S1-S3 use one
+  status code (0 PASS, 1 FAIL, 2 NOT_APPLICABLE, 3 UNKNOWN/INCOMPLETE;
+  pass = status == 0) and keep the full target/detector order with N/A outside
+  their window/driver domain; S4 publishes measurements only with no
+  pass/status. include_segments_ explicitly controls only the segment table
+  outputs and does not change verdicts or continuous-duration metrics. Rule
+  version 1.11.0-r3 and core ABI 4 are unchanged.
+  1.12.2 optimizes the read-side S-battery path without changing any numeric
+  or rule semantics: the additive flare_annual_bundle_v1 entry point computes
+  Annual rows/extras, assessment state and (when requested) S2 channels and
+  evidence from one Annual analysis; the C# readers skip the segment count
+  query when include_segments_ is false, share a per-result bundle cache
+  across S batteries with identical flags, and avoid the redundant standard-2
+  evidence sweep for S1/S3 verdicts. Rule version 1.11.0-r3 and core ABI 4
+  are unchanged.
+  1.12.3 refreshes the Grasshopper UI without changing any calculation,
+  option, rule threshold or pin: the Results subcategory is split into three
+  functional sections separated by dividers (compliance: Annual Basis + S1-S4
+  + S2 Evidence; time/point queries: HOY + Minute Series + Nearest Detector;
+  surface maps: Face Glare + Face Luminance + Heatmap). Tooltips and help
+  wording now refer to the current S1-S4 readers (Solver, HOY, Solver
+  Settings/Summary, Face Luminance, GroupMinute options) instead of the
+  removed Annual Glare/Disability Glare names. Rule version 1.11.0-r3, core
+  ABI 4, 26 components and all pins are unchanged.
+  1.12.4 aligns the public FlareReaders API with the current Grasshopper
+  results: ReadAnnualBasis, ReadS1Window, ReadS1S2Road, ReadS2Window,
+  ReadS2Evidence, ReadS3Window, ReadS3Road, ReadS4Window and ReadS4Road
+  return the same fields, status codes, domain masking, segment tables and
+  formatted evidence as the corresponding batteries. The former low-level
+  API is preserved under ReadAnnualDetails, ReadS4Details and
+  ReadGeometryDetails with target metadata, consistent S2 channels/evidence
+  across all standards and raw per-detector rows; old method names remain as
+  obsolete wrappers. The manual now starts with reproducible environment
+  variable setup before Rhino launch, and a Rhino 8.20+ compatible package
+  (rh8_20) is built alongside rh8_38/rh9_1. No numerical, rule, ABI or
+  component-pin semantics changed. Flare Examples ships 7 focused 1.12.4
+  templates (Window Compliance, Driver Glare with pass/fail point colors,
+  Single Instant with facade-Brep Surface Sampler + HOY Heatmap, Face Maps
+  with adjustable time_index_/disk_integration_, Sky Disc Dome, City Summary,
+  Template_SolverAll) using the full P1_solid red/green detector points,
+  non-overlapping bounds-based layouts, and package-path template discovery.
+  All 7 templates use the main tower glass facades subdivided into 1.0 m
+  panels (6,400 quads) instead of the minimal 2-face mesh, avoiding later
+  display/calculation issues; Face Maps and Template_SolverAll also paint the
+  solar-disc footprint, with FlareAnnualFaceGlareMap (renamed from
+  FlareFaceGlareMap) preview off by default there and Face Luminance preview
+  on. Face Luminance disk integration renders a tessellated 24-sector x
+  4-ring round/elliptical solar-disc patch per reflected path (97 vertices
+  per path; scene stays neutral grey), so the sun is round without further
+  mirror subdivision. Single Instant fixes Period to 1 January and uses a
+  0-24 h HOY slider; Surface Sampler defaults to grid_size_=2 (900 points,
+  max_points_=2000). Face Maps connects Nearest Detector.detector_ to
+  FlareAnnualFaceGlareMap, FlareFaceLumMap and Minute Series, routes Minute
+  Series (dense) indices through List Item to FlareFaceLumMap.time_index_,
+  feeds Minute Series times/values to Flare Minute Plot, and adds Preview
+  note panels for both face-map batteries. Face Luminance, Annual Face Glare
+  and Heatmap include their painted mesh in Grasshopper's clipping box, so
+  their false-colour display is controlled only by the component's own
+  Preview toggle (not by upstream mesh previews). The Solver component no
+  longer reuses a stale run_id when inputs (including the analysis period)
+  change while _run is off, includes enable_ggx_ in the content key, and the
+  preview/query caches clear on empty/error states so downstream results
+  refresh after re-solves.
+  A follow-up 2026-12-20 fix raises the GPU fused-cull times
+  ceiling to the safe u32 limit (u32::MAX - 64 Mi) for dense London 4B
+  detectors, fixes the legacy Stage1 triangle_rect full-sky fallback for
+  small distant triangles (only genuinely near-coplanar original geometry
+  now falls back), offsets template 03 facade Breps 0.01 m outward and
+  exposes its context meshes, and hides the HOY Glare Preview. 01/04 P1
+  detector points were verified already at the 0.01 m facade offset.
+  The latest 2026-12-20 template/HOY supplement updates Flare Examples to:
+  01 Window Compliance (Full, Point -> Nearest Detector -> Minute Standard
+  -> Minute Plot S1-S4 chain), 02 Driver Glare (Full, visible context),
+  03 Single Instant (HOY nearest-sample note), 04 Face Maps
+  (disk_integration_=True), 05 Sky Disc Dome (visible context/sample point
+  with drag panel, show_grey_/show_rays_=True, ray_density_=16),
+  06 City Summary (renamed from 09; City of London 4B faceted scene with
+  54 glass + 820 occluders + 57,046 paper sampling points, 2001,
+  51.5113/-0.0836 UTC+0, min_alt 0, lowe_16, summary_only_=True, full
+  year, binary .gh) and Template_SolverAll (Period unconnected = full
+  year + Minute Standard/Plot chain). Flare HOY Glare now snaps any
+  fractional HOY to the nearest catalog sample within half a time step
+  (1-minute catalog +/-30 s; duplicate samples kept), fixing empty
+  values for intermediate HOYs such as 9.77. ABI 4 and rule version
+  1.11.0-r3 are unchanged.
+  The 2026-12-20 supplement adds the conservative plane-group C2 GPU cull
+  path (eligible scenes only; automatic fallback to legacy when identity or
+  zenith-risk checks fail or FLARE_GPU_CULL_ALGO=legacy; bit-identical legacy/C2
+  events and output hashes; about 2x solve speedup on the 1.0 m P1 scenes),
+  fixes the near-coplanar detector fallback that degenerated Stage 1 to
+  full-sky tiles (exact |signed_distance| <= near_zero * denom_epsilon skip),
+  and adds runtime safety guards: a per-invocation pair time budget
+  (FLARE_GPU_PAIR_TIMES_BUDGET, explicit pair_budget=true failure), finite
+  Vulkan fence polling with poisoned-context pause
+  (FLARE_VK_FENCE_TIMEOUT_SECS), FLARE_GPU_PROGRESS per-chunk/stage logs and
+  GPU stage timestamps. Additive FlareCullInfoV2 /
+  flare_events_cull_info_v2 and a Cull detail Solver report expose cull
+  diagnostics while the legacy FlareCullInfo and ABI 4 stay unchanged;
+  rule version 1.11.0-r3 and core ABI 4 remain unchanged. Auto cull now
+  prefers GPU fused even for 1-63 active-detector diagnostic slices
+  (FLARE_GPU_CULL_MIN_DETECTORS restores the old threshold); the C2
+  direction-bound cap is adaptive (10% of the effective GPU budget, clamped
+  to 32-512 MB, overridable with FLARE_C2_BOUNDS_MB). The final 1.12.4
+  visualization supplement adds a trailing target_segments_ input on S1
+  Window / S1/S2 Road / S2 Window / S3 Window (tree branch per Annual Basis
+  target row; tooltips state that segment_* are QUALIFIED continuous
+  segments, not failure-only), a new read-only Flare Minute Standard battery
+  (per-detector S1-S4 Window minute compliance series, with S4 parameters
+  and direct-sun exemption) and Flare Minute Plot standard mode via
+  _standard_series_ (fixed palettes, legends, target-mapping report). There
+  are now 27 C# components; Solver numerical results, rule version and ABI 4
+  are unchanged.
+  The package also installs Chinese and English user guides and Agent manuals
+  under misc/manuals/ (User_Guide_CN.md, User_Guide_EN.md, Agent_Manual_CN.md,
+  Agent_Manual_EN.md), together with the Foton MIT notice retained for the
+  adapted Vulkan runtime patterns in flare-vulkan.
+  The native core (flare_ffi.dll, ABI 4) is shipped next to FlareSolver.gha.
+  The 2026-12-20 London GPU cull review supplement fixes env_cap default
+  clamping and the FLARE_GPU_DIAG=2 debug_rects bound, adds a dynamic
+  64-slot-per-thread times counter reserve, 64-bit attempt/candidate/ray
+  counters, and lossless detector -> sequence -> first-group triangle ->
+  sky_times CSR time-range splitting (single-detector leaves merge raw
+  events before one Stage 3; C2 splits sequence/time; failed batches are
+  discarded atomically; minimal overflow errors name detector, sequence,
+  time, group, triangle and effective caps). CPU and GPU fine-facet
+  rectangles now cover the solar_half + 2*beta + 1e-4 rad acceptance margin
+  before any empty-rectangle test and handle zenith/pole/horizontal/
+  antiparallel cases; Stage 2 fine beta uses the detector origin; the default
+  rectangle stays conservative (rect_mode=0) with the reviewed reduced rule
+  opt-in via FLARE_GPU_RECT_MODE=reduced. Added SkyGridPrefix 91x361 u64 CSR
+  prefix sums and richer cull diagnostics. London 4B validation: 8,678
+  groups / 21,479 sequences, hotspots 37/47/54928/54929/55816 complete under
+  old/new rectangles and explicit low caps with identical four-way output
+  fingerprints; independent 16-point slice reproduces 580,665 events;
+  independent 64-point slice 2,947,581 events (+9 from the new horizon/zenith
+  fine-facet coverage); fixed full-city-table first 64 points 3,172,651
+  events identical across both rectangles. ABI 4, rule 1.11.0-r3, 27
+  components and all pins are unchanged.
+  Supplement 5 keeps the conservative rectangle and automatic selection
+  as defaults. FLARE_GPU_CULL_ALGO=mixed selects shared solar pages and
+  per-pair group or triangle culling. For legacy worklists, FLARE_GPU_PLAN=1
+  uses a GPU prefix-sum preflight and FLARE_GPU_LOAD_DIAG=1 reports workload
+  by reflection order. Overflow retries and f64 verification remain active.
+  See misc/INTERFACE.md section 5.31.11 for scope and rollback.
+  The 2026-12-20 supplement six adds a per-solve GPU mixed-cull boolean
+  input mixed_cull_ (default False, 13th Flare Solver Settings input) wired
+  through the additive C ABI entry flare_prepare_and_solve_v4; explicit
+  FLARE_GPU_CULL_ALGO values still override it. P1 solid window (462),
+  driver (445) and mixed (907) Full solves were compared between legacy and
+  mixed culling (environment and Settings paths) with identical events,
+  stores, summaries, face maps and raw-event multisets. The 1.12.5 release
+  makes GPU mixed culling the default: mixed_cull_ defaults to True in
+  Flare Solver Settings and the Solver also requests mixed culling when no
+  Settings battery is connected (true through flare_prepare_and_solve_v4).
+  Explicit FLARE_GPU_CULL_ALGO still overrides it
+  (legacy/old/0/false/off/c2 disable; mixed enables); set
+  mixed_cull_=False or launch with FLARE_GPU_CULL_ALGO=legacy|c2 for the
+  previous automatic path. Numerical rules, ABI 4, rule 1.11.0-r3, 27
+  components, 7 templates, the Foton-MIT notice and the P1 solid
+  legacy/mixed parity evidence remain unchanged.
+  The 2026-12-21 1.12.6 patch fixes a disk_integration_ stall: in
+  DiskFootprint::mark, grazing events with a huge projected ellipse could
+  overflow the i32 grid-span product used by the 4096-cell safety guard;
+  the wrapped negative value bypassed the guard and looped billions of
+  grid cells. The span check now runs in f64 with finite/i32-range checks
+  and returns immediately for oversized footprints; a regression test
+  covers the grazing case. No event/Annual/S1-S4/HOY semantics changed;
+  ABI 4, rule 1.11.0-r3 and 27 components remain; the templates folder
+  now ships 8 examples, adding the self-contained TemplateOPPO.gh (1,520
+  surface-sampler points, S2 Window status mapped to Heatmap through
+  Annual Basis detector_target_ids).
+icon: flare-package-icon.png
+keywords:
+  - glare
+  - daylight
+  - simulation
+  - gpu
+  - comfort
+  - honeybee
